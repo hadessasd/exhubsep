@@ -9,32 +9,30 @@ export const Route = createFileRoute("/api/stripe/webhook")({
         const apiKey = process.env.STRIPE_SECRET_KEY?.trim();
         const body = await request.text();
 
+        if (!secret) {
+          return new Response(
+            JSON.stringify({ error: "Stripe webhook is not configured" }),
+            { status: 503, headers: { "content-type": "application/json" } },
+          );
+        }
+
         try {
           let event: {
             type: string;
             data: { object: Record<string, unknown> };
           };
 
-          if (secret && apiKey) {
-            const Stripe = (await import("stripe")).default;
-            const stripe = new Stripe(apiKey);
-            const sig = request.headers.get("stripe-signature");
-            if (!sig) {
-              return new Response(JSON.stringify({ error: "Missing signature" }), {
-                status: 400,
-                headers: { "content-type": "application/json" },
-              });
-            }
-            const constructed = stripe.webhooks.constructEvent(
-              body,
-              sig,
-              secret,
-            );
-            event = constructed as unknown as typeof event;
-          } else {
-            // Dev / missing secrets: accept JSON body (never use in production without secret)
-            event = JSON.parse(body);
+          const Stripe = (await import("stripe")).default;
+          const stripe = new Stripe(apiKey || "sk_unused_for_signature_check");
+          const sig = request.headers.get("stripe-signature");
+          if (!sig) {
+            return new Response(JSON.stringify({ error: "Missing signature" }), {
+              status: 400,
+              headers: { "content-type": "application/json" },
+            });
           }
+          const constructed = stripe.webhooks.constructEvent(body, sig, secret);
+          event = constructed as unknown as typeof event;
 
           if (event.type === "checkout.session.completed") {
             const session = event.data.object as {

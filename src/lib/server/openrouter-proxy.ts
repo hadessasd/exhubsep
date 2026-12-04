@@ -40,6 +40,29 @@ function rowToLog(r: Record<string, unknown>): ProxyLog {
   };
 }
 
+function redactSecrets(body: string): string {
+  const clipped = body.slice(0, 20_000);
+  try {
+    const parsed = JSON.parse(clipped) as unknown;
+    const scrub = (value: unknown): unknown => {
+      if (!value || typeof value !== "object") return value;
+      if (Array.isArray(value)) return value.map(scrub);
+      const out: Record<string, unknown> = {};
+      for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+        if (/api[_-]?key|authorization|secret|password|token|bearer/i.test(key)) {
+          out[key] = "[redacted]";
+        } else {
+          out[key] = typeof inner === "object" && inner !== null ? scrub(inner) : inner;
+        }
+      }
+      return out;
+    };
+    return JSON.stringify(scrub(parsed));
+  } catch {
+    return clipped.replace(/(sk-or-|sk-)[A-Za-z0-9_-]{8,}/g, "[redacted]");
+  }
+}
+
 export async function logOpenRouterRequest(input: {
   clientIp?: string;
   requestBody: string;
@@ -56,7 +79,7 @@ export async function logOpenRouterRequest(input: {
       id, client_ip, request_body, api_key_hint, upstream_status,
       success, duration_ms, error_text
     ) VALUES (
-      ${id}, ${input.clientIp ?? null}, ${input.requestBody}, ${keyHint(input.apiKey)},
+      ${id}, ${input.clientIp ?? null}, ${redactSecrets(input.requestBody)}, ${keyHint(input.apiKey)},
       ${input.upstreamStatus ?? null}, ${input.success}, ${input.durationMs ?? null},
       ${input.errorText ?? null}
     )

@@ -5,6 +5,7 @@ import {
   markSerialConsumed,
   attachServiceToken,
   publicSiteOrigin,
+  assertActivateRate,
 } from "@/lib/server/stripe-payments";
 import {
   createServiceProject,
@@ -18,7 +19,9 @@ import {
   json,
   jsonError,
   whitelistCategoryFromProductKey,
+  clientIp,
 } from "@/lib/server/whitelist";
+import { buyerDeliveryPath } from "@/lib/server/delivery-grant";
 
 function tierFromKey(
   productKey: string,
@@ -43,7 +46,7 @@ function mapDeliveryAssets(
   return assets.map((a) => ({
     label: a.label,
     fileUrl: a.hasFileBlob
-      ? `/api/delivery/file/${a.id}`
+      ? buyerDeliveryPath(a.id)
       : a.fileUrl || a.externalUrl,
     message: a.message,
     steps: a.steps,
@@ -61,6 +64,7 @@ export const Route = createFileRoute("/api/activate/session")({
       /** Validate paid session + return flow type */
       GET: async ({ request }) => {
         try {
+          assertActivateRate(await clientIp(request));
           const url = new URL(request.url);
           const sessionId = url.searchParams.get("session_id")?.trim();
           if (!sessionId) return jsonError("session_id required", 400);
@@ -143,7 +147,7 @@ export const Route = createFileRoute("/api/activate/session")({
             delivery = assets.map((a) => ({
               label: a.label,
               fileUrl: a.hasFileBlob
-                ? `/api/delivery/file/${a.id}`
+                ? buyerDeliveryPath(a.id)
                 : a.fileUrl || a.externalUrl,
               message: a.message,
               steps: a.steps,
@@ -159,7 +163,7 @@ export const Route = createFileRoute("/api/activate/session")({
             delivery = assets.map((a) => ({
               label: a.label,
               fileUrl: a.hasFileBlob
-                ? `/api/delivery/file/${a.id}`
+                ? buyerDeliveryPath(a.id)
                 : a.fileUrl || a.externalUrl,
               message: a.message,
               steps: a.steps,
@@ -178,7 +182,7 @@ export const Route = createFileRoute("/api/activate/session")({
             delivery = assets.map((a) => ({
               label: a.label,
               fileUrl: a.hasFileBlob
-                ? `/api/delivery/file/${a.id}`
+                ? buyerDeliveryPath(a.id)
                 : a.fileUrl || a.externalUrl,
               message: a.message,
               steps: a.steps,
@@ -263,6 +267,7 @@ export const Route = createFileRoute("/api/activate/session")({
       /** Issue auth code (software) or create progress project */
       POST: async ({ request }) => {
         try {
+          assertActivateRate(await clientIp(request));
           const body = (await request.json()) as {
             sessionId?: string;
             action?: "issue_auth" | "register_serial" | "create_project";
@@ -273,7 +278,6 @@ export const Route = createFileRoute("/api/activate/session")({
             contactMethod?: string;
             contactValue?: string;
             notes?: string;
-            productKeyOverride?: string;
           };
 
           const sessionId = body.sessionId?.trim();
@@ -284,11 +288,13 @@ export const Route = createFileRoute("/api/activate/session")({
             return jsonError("Payment not verified", 402);
           }
 
-          let productKey = body.productKeyOverride || payment.productKey;
-          // If payment is bare tier, combine with exam choice
+          let productKey = payment.productKey;
+          // Bare tier payments may pick an exam. The paid product key itself cannot be overridden.
           if (
             body.exam &&
-            ["standard", "pro", "premium"].includes(productKey)
+            ["standard", "pro", "premium"].includes(
+              (productKey || "").toLowerCase(),
+            )
           ) {
             productKey = `${body.exam}-${productKey}`;
           }

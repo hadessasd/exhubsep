@@ -63,7 +63,6 @@ export const Route = createFileRoute("/api/whitelist/verify")({
               tier,
               hostname: url.searchParams.get("hostname") || undefined,
               os: url.searchParams.get("os") || undefined,
-              isAdmin: url.searchParams.get("isAdmin") || undefined,
               lastIp: await clientIp(request),
             });
             return json(result, result.authorized ? 200 : 403);
@@ -72,7 +71,6 @@ export const Route = createFileRoute("/api/whitelist/verify")({
             machineId,
             hostname: url.searchParams.get("hostname") || undefined,
             os: url.searchParams.get("os") || undefined,
-            isAdmin: url.searchParams.get("isAdmin") || undefined,
             lastIp: await clientIp(request),
             autoPending: true,
           });
@@ -148,7 +146,6 @@ export const Route = createFileRoute("/api/whitelist/verify")({
               machineId: body.machineId,
               hostname: body.hostname,
               os: body.os,
-              isAdmin: body.isAdmin,
               lastIp: await clientIp(request),
               autoPending: true,
             });
@@ -157,9 +154,6 @@ export const Route = createFileRoute("/api/whitelist/verify")({
           const result = await verifyMachine({
             machineId: body.machineId,
             sessionToken: body.sessionToken,
-            hostname: body.hostname,
-            os: body.os,
-            isAdmin: body.isAdmin,
             category: body.category,
             productKey,
             exam: body.exam,

@@ -494,7 +494,44 @@ export async function regenerateToken(id: string): Promise<MachineRow> {
   return m;
 }
 
-/** Public: machine requests verification (status pending). */
+function clipText(
+  value: string | null | undefined,
+  max: number,
+): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, max);
+}
+
+const pendingCreates = new Map<string, { count: number; resetAt: number }>();
+
+function assertPublicRegistrationAllowed(ip: string | undefined): void {
+  const key = ip || "unknown";
+  const now = Date.now();
+  const row = pendingCreates.get(key);
+  if (!row || row.resetAt < now) {
+    pendingCreates.set(key, { count: 1, resetAt: now + 60 * 60 * 1000 });
+    return;
+  }
+  if (row.count >= 8) {
+    throw new Error("Too many verification requests — try again later");
+  }
+  row.count += 1;
+}
+
+async function touchLastSeen(id: string, lastIp?: string | null): Promise<void> {
+  const sql = await getSql();
+  await sql`
+    UPDATE machine_whitelist SET
+      last_seen_at = now(),
+      last_ip = COALESCE(${lastIp ?? null}, last_ip),
+      updated_at = now()
+    WHERE id = ${id}
+  `;
+}
+
+/** Public: machine requests verification (status pending). Never mutates an existing row. */
 export async function requestVerification(input: {
   machineId: string;
   keyName?: string;
@@ -509,41 +546,47 @@ export async function requestVerification(input: {
   productKey?: string | null;
 }): Promise<MachineRow> {
   if (!input.machineId?.trim()) throw new Error("machineId required");
+  // Client isAdmin is ignored. Only an admin session can set that column.
+  void input.isAdmin;
   const scope = normalizeWhitelistProductKey(input.productKey);
-  const existing = await findMachineByInput(input.machineId, scope);
-  // Don't downgrade active machines
-  if (existing && existing.status === "active") {
-    return upsertMachine({
-      id: existing.id,
-      keyName: existing.keyName,
-      hostname: input.hostname || existing.hostname || undefined,
-      note: existing.note || undefined,
-      status: "active",
-      forever: !existing.expiresAt,
-      expiresAt: existing.expiresAt,
-      os: input.os || existing.os || undefined,
+  const all = await findMachinesBySerial(input.machineId);
+  const scoped =
+    all.find((row) => normalizeWhitelistProductKey(row.productKey) === scope) ||
+    null;
+  const existing =
+    scoped || all.find((row) => row.status === "active") || all[0] || null;
+
+  if (existing) {
+    await touchLastSeen(existing.id, input.lastIp);
+    return (await getMachineById(existing.id)) || existing;
+  }
+
+  assertPublicRegistrationAllowed(input.lastIp);
+  let note = clipText(input.note, 240);
+  const serial = normalizeSerial(input.machineId);
+  if (note && serial && note.toUpperCase().includes(serial)) note = null;
+
+  try {
+    return await upsertMachine({
+      keyName: clipText(input.keyName, 80) || "Pending machine",
+      machineInput: input.machineId,
+      hostname: clipText(input.hostname, 120) || undefined,
+      note: note || undefined,
+      status: "pending",
+      forever: true,
       lastIp: input.lastIp,
-      isAdmin: input.isAdmin,
-      source: existing.source || "request",
+      city: clipText(input.city, 80) || undefined,
+      country: clipText(input.country, 80) || undefined,
+      os: clipText(input.os, 32) || undefined,
+      source: "request",
+      rawSerialNote: null,
       productKey: scope,
     });
+  } catch (err) {
+    const raced = await findMachineByInput(input.machineId, scope);
+    if (raced) return raced;
+    throw err;
   }
-  return upsertMachine({
-    keyName: input.keyName?.trim() || existing?.keyName || "Pending machine",
-    machineInput: input.machineId,
-    hostname: input.hostname,
-    note: input.note || existing?.note || undefined,
-    status: "pending",
-    forever: true,
-    lastIp: input.lastIp,
-    city: input.city,
-    country: input.country,
-    os: input.os,
-    isAdmin: input.isAdmin,
-    source: "request",
-    rawSerialNote: null,
-    productKey: scope,
-  });
 }
 
 /**
@@ -629,9 +672,6 @@ export async function verifyMachine(input: {
     UPDATE machine_whitelist SET
       last_seen_at = now(),
       last_ip = COALESCE(${input.lastIp ?? null}, last_ip),
-      hostname = COALESCE(${input.hostname ?? null}, hostname),
-      os = COALESCE(${input.os ?? null}, os),
-      is_admin = COALESCE(${input.isAdmin ?? null}, is_admin),
       updated_at = now()
     WHERE id = ${m.id}
   `;
@@ -688,7 +728,7 @@ export async function verifyMachine(input: {
     return {
       ok: false,
       authorized: false,
-      status: "blocked",
+      status: m.status,
       keyName: m.keyName,
       reason: "invalid_token",
     };
@@ -699,7 +739,6 @@ export async function verifyMachine(input: {
     authorized: true,
     status: "active",
     keyName: m.keyName,
-    sessionToken: m.sessionToken,
     expiresAt: m.expiresAt,
     productKey: m.productKey,
     category: m.productKey,
@@ -719,7 +758,7 @@ export async function daemonAuthCheck(input: {
   os?: string;
   isAdmin?: string;
   lastIp?: string;
-  /** Auto-create pending row when unknown (default true) */
+  /** Auto-create pending row when unknown (default true). Never edits an existing row. */
   autoPending?: boolean;
 }): Promise<{
   authorized: boolean;
@@ -738,7 +777,12 @@ export async function daemonAuthCheck(input: {
     };
   }
 
-  let existing = await findMachineByInput(input.machineId);
+  // isAdmin from the client is ignored.
+  void input.isAdmin;
+
+  const all = await findMachinesBySerial(input.machineId);
+  let existing =
+    all.find((row) => row.status === "active") || all[0] || null;
 
   if (!existing && input.autoPending !== false) {
     existing = await requestVerification({
@@ -746,9 +790,7 @@ export async function daemonAuthCheck(input: {
       keyName: "Daemon pending",
       hostname: input.hostname,
       os: input.os || "macos",
-      isAdmin: input.isAdmin,
       lastIp: input.lastIp,
-      note: `Raw Serial: ${input.machineId.trim()}`,
     });
   }
 
@@ -763,9 +805,6 @@ export async function daemonAuthCheck(input: {
 
   const result = await verifyMachine({
     machineId: input.machineId,
-    hostname: input.hostname,
-    os: input.os,
-    isAdmin: input.isAdmin,
     lastIp: input.lastIp,
   });
 
@@ -1234,17 +1273,20 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
   if (machine.expiresAt) {
     const exp = new Date(machine.expiresAt).getTime();
     if (!Number.isNaN(exp) && exp < Date.now()) {
-      await sql`UPDATE machine_whitelist SET status = 'expired', updated_at = now() WHERE id = ${machine.id}`;
+      await sql`UPDATE machine_whitelist SET status = 'expired', updated_at = now() WHERE id = ${machine.id} AND status = 'active'`;
       recordRedeemFailure(input.requestIp || undefined, authKey);
       throw new Error("Auth key expired");
     }
   }
 
-  // pending admin keys / stripe should be treatable as active credentials once issued
-  if (machine.status === "pending") {
-    // promote to active on first successful authorize
-  } else if (machine.status !== "active") {
+  // Pending, blocked, and anything else stay as the admin left them.
+  // A client presenting the key must not promote pending → active.
+  if (machine.status !== "active") {
     recordRedeemFailure(input.requestIp || undefined, authKey);
+    if (machine.status === "blocked") throw new Error("Auth key is revoked");
+    if (machine.status === "pending") {
+      throw new Error("Auth key is waiting for admin approval");
+    }
     throw new Error(`Auth key status: ${machine.status}`);
   }
 
@@ -1274,13 +1316,12 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
 
   const ip =
     (input.requestIp?.trim() || input.ip?.trim() || null) ?? null;
-  const hostname = input.hostname?.trim() || null;
-  const approx = input.approxLocation?.trim() || null;
-  const os = input.os?.trim() || null;
+  const hostname = clipText(input.hostname, 120);
+  const approx = clipText(input.approxLocation, 160);
+  const os = clipText(input.os, 32);
 
   await sql`
     UPDATE machine_whitelist SET
-      status = 'active',
       hostname = COALESCE(${hostname}, hostname),
       last_ip = COALESCE(${ip}, last_ip),
       approx_location = COALESCE(${approx}, approx_location),
@@ -1289,6 +1330,7 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
       updated_at = now()
     WHERE id = ${machine.id}
       AND session_token = ${authKey}
+      AND status = 'active'
   `;
 
   clearRedeemFailures(input.requestIp || undefined, authKey);
@@ -1340,7 +1382,12 @@ export function jsonError(err: unknown, status = 400): Response {
       : typeof err === "string"
         ? err
         : "Error";
-  const code = message === "Forbidden" ? 403 : status;
+  const code =
+    message === "Forbidden"
+      ? 403
+      : /too many/i.test(message)
+        ? 429
+        : status;
   return json({ error: message, authorized: false }, code);
 }
 
@@ -1373,17 +1420,14 @@ export async function handleDaemonAuthRequest(
       machineId,
       hostname: url.searchParams.get("hostname") || undefined,
       os: url.searchParams.get("os") || "macos",
-      isAdmin: url.searchParams.get("isAdmin") || undefined,
       lastIp: await clientIp(request),
       autoPending: true,
     });
-    // Exact shape Daemon reads: dict[@"authorized"] boolValue
     return json({
       authorized: result.authorized,
       status: result.status,
       keyName: result.keyName ?? null,
       reason: result.reason ?? null,
-      id: result.id ?? null,
       ok: result.ok,
     });
   } catch (err) {

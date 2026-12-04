@@ -6,6 +6,7 @@ import {
   resolveDeliveryAssetsBothOs,
 } from "@/lib/server/delivery";
 import { getProductBySlug, listWhitelistPackages, PRODUCTS } from "@/lib/data/catalog";
+import { buyerDeliveryPath } from "@/lib/server/delivery-grant";
 import {
   json,
   jsonError,
@@ -18,7 +19,7 @@ function mapAssets(
   return assets.map((a) => ({
     label: a.label,
     fileUrl: a.hasFileBlob
-      ? `/api/delivery/file/${a.id}`
+      ? buyerDeliveryPath(a.id)
       : a.fileUrl || a.externalUrl,
     message: a.message,
     steps: a.steps,

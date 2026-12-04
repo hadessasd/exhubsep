@@ -716,19 +716,31 @@ export const startChatThread = createServerFn({ method: "POST" })
     return { threadId };
   });
 
+async function assertChatAccess(
+  threadUserId: string | null,
+  bearerToken?: string,
+) {
+  if (!threadUserId) return;
+  const user = await getSessionUser(bearerToken);
+  if (user && user.id === threadUserId) return;
+  await requireAdmin(bearerToken);
+}
+
 export const sendChatMessage = createServerFn({ method: "POST" })
   .middleware([optionalBearerMiddleware])
   .validator((input: { threadId: string; body: string; asAdmin?: boolean }) => input)
   .handler(async ({ context, data }) => {
     if (!data.threadId || !data.body?.trim()) throw new Error("Message required");
+    const body = data.body.trim().slice(0, 4000);
     const sql = await getSql();
     const threads = await sql`SELECT id, user_id FROM chat_threads WHERE id = ${data.threadId} LIMIT 1` as Array<{ id: string; user_id: string | null }>;
     if (!threads[0]) throw new Error("Thread not found");
+    await assertChatAccess(threads[0].user_id, context?.bearerToken);
     let sender = "visitor";
     if (data.asAdmin) { await requireAdmin(context?.bearerToken); sender = "admin"; }
     else { const user = await getSessionUser(context?.bearerToken); if (user) sender = "user"; }
     const id = uid("msg");
-    await sql`INSERT INTO chat_messages (id, thread_id, sender, body) VALUES (${id}, ${data.threadId}, ${sender}, ${data.body.trim()})`;
+    await sql`INSERT INTO chat_messages (id, thread_id, sender, body) VALUES (${id}, ${data.threadId}, ${sender}, ${body})`;
     await sql`UPDATE chat_threads SET updated_at = NOW() WHERE id = ${data.threadId}`;
     return { id };
   });
@@ -738,6 +750,9 @@ export const listChatMessages = createServerFn({ method: "GET" })
   .validator((input: { threadId: string }) => input)
   .handler(async ({ context, data }) => {
     const sql = await getSql();
+    const threads = await sql`SELECT id, user_id FROM chat_threads WHERE id = ${data.threadId} LIMIT 1` as Array<{ id: string; user_id: string | null }>;
+    if (!threads[0]) throw new Error("Thread not found");
+    await assertChatAccess(threads[0].user_id, context?.bearerToken);
     return sql`
       SELECT id, thread_id, sender, body, created_at FROM chat_messages
       WHERE thread_id = ${data.threadId} ORDER BY created_at ASC LIMIT 500

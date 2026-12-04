@@ -323,20 +323,58 @@ export async function getPaymentBySession(
   return rows[0] ? rowToPayment(rows[0]) : null;
 }
 
+const verifiedSessionCache = new Map<string, number>();
+const activateHits = new Map<string, { count: number; resetAt: number }>();
+
+export function assertActivateRate(ip: string | undefined): void {
+  const key = ip || "unknown";
+  const now = Date.now();
+  const row = activateHits.get(key);
+  if (!row || row.resetAt < now) {
+    activateHits.set(key, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    return;
+  }
+  if (row.count >= 40) {
+    throw new Error("Too many activation attempts — try again later");
+  }
+  row.count += 1;
+}
+
 export async function ensurePaymentFromStripeApi(
   sessionId: string,
 ): Promise<StripePayment | null> {
-  const existing = await getPaymentBySession(sessionId);
-  if (existing && existing.status === "paid") return existing;
+  const id = sessionId.trim();
+  if (!id) return null;
+
+  const cachedUntil = verifiedSessionCache.get(id) || 0;
+  if (cachedUntil > Date.now()) {
+    const cached = await getPaymentBySession(id);
+    if (cached?.status === "paid") return cached;
+  }
 
   const secret = process.env.STRIPE_SECRET_KEY?.trim();
-  if (!secret) {
-    return existing;
-  }
+  if (!secret) return null;
 
   const Stripe = (await import("stripe")).default;
   const stripe = new Stripe(secret);
-  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  let session: {
+    id: string;
+    payment_status?: string | null;
+    status?: string | null;
+    amount_total?: number | null;
+    currency?: string | null;
+    client_reference_id?: string | null;
+    payment_intent?: string | { id: string } | null;
+    customer_details?: { email?: string | null } | null;
+    customer_email?: string | null;
+    metadata?: Record<string, string> | null;
+    mode?: string | null;
+  };
+  try {
+    session = await stripe.checkout.sessions.retrieve(id);
+  } catch {
+    return null;
+  }
   if (session.payment_status !== "paid" && session.status !== "complete") {
     return null;
   }
@@ -347,7 +385,7 @@ export async function ensurePaymentFromStripeApi(
     (session.metadata?.product_key as string | undefined) ||
     productKeyFromAmount(amount);
 
-  return upsertPaidSession({
+  const payment = await upsertPaidSession({
     sessionId: session.id,
     paymentIntent:
       typeof session.payment_intent === "string"
@@ -355,17 +393,17 @@ export async function ensurePaymentFromStripeApi(
         : session.payment_intent?.id ?? null,
     amountCents: amount,
     currency: session.currency ?? "usd",
-    productKey: ref,
+    productKey: ref || undefined,
     productLabel: session.metadata?.product_label ?? null,
     customerEmail:
-      session.customer_details?.email ||
-      session.customer_email ||
-      null,
+      session.customer_details?.email || session.customer_email || null,
     meta: {
       mode: session.mode,
       metadata: session.metadata,
     },
   });
+  verifiedSessionCache.set(session.id, Date.now() + 2 * 60 * 1000);
+  return payment;
 }
 
 export async function markSerialConsumed(
