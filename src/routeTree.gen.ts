@@ -30,6 +30,7 @@ import { Route as ApiCheckoutTierRouteImport } from './routes/api/checkout/$tier
 import { Route as ApiShowcaseVideoFileRouteImport } from './routes/api/showcase-video.file'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as ApiAdminAccessCodesRevokeRouteImport } from './routes/api/admin/access-codes.revoke'
+import { Route as ApiAdminPackagesActiveRouteImport } from './routes/api/admin/packages.active'
 import { Route as ApiDeliveryFileIdRouteImport } from './routes/api/delivery/file.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -139,6 +140,11 @@ const ApiAdminAccessCodesRevokeRoute =
     path: '/revoke',
     getParentRoute: () => ApiAdminAccessCodesRoute,
   } as any)
+const ApiAdminPackagesActiveRoute = ApiAdminPackagesActiveRouteImport.update({
+  id: '/active',
+  path: '/active',
+  getParentRoute: () => ApiAdminPackagesRoute,
+} as any)
 const ApiDeliveryFileIdRoute = ApiDeliveryFileIdRouteImport.update({
   id: '/api/delivery/file/$id',
   path: '/api/delivery/file/$id',
@@ -159,7 +165,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/access-codes': typeof ApiAdminAccessCodesRouteWithChildren
   '/api/admin/access-codes.json': typeof ApiAdminAccessCodesDotjsonRoute
   '/api/admin/delivery-file': typeof ApiAdminDeliveryFileRoute
-  '/api/admin/packages': typeof ApiAdminPackagesRoute
+  '/api/admin/packages': typeof ApiAdminPackagesRouteWithChildren
   '/api/admin/showcase-video': typeof ApiAdminShowcaseVideoRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/checkout/$tier': typeof ApiCheckoutTierRoute
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/auth/': typeof ApiAuthIndexRoute
   '/api/admin/access-codes/revoke': typeof ApiAdminAccessCodesRevokeRoute
+  '/api/admin/packages/active': typeof ApiAdminPackagesActiveRoute
   '/api/delivery/file/$id': typeof ApiDeliveryFileIdRoute
 }
 export interface FileRoutesByTo {
@@ -183,7 +190,7 @@ export interface FileRoutesByTo {
   '/api/admin/access-codes': typeof ApiAdminAccessCodesRouteWithChildren
   '/api/admin/access-codes.json': typeof ApiAdminAccessCodesDotjsonRoute
   '/api/admin/delivery-file': typeof ApiAdminDeliveryFileRoute
-  '/api/admin/packages': typeof ApiAdminPackagesRoute
+  '/api/admin/packages': typeof ApiAdminPackagesRouteWithChildren
   '/api/admin/showcase-video': typeof ApiAdminShowcaseVideoRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/checkout/$tier': typeof ApiCheckoutTierRoute
@@ -191,6 +198,7 @@ export interface FileRoutesByTo {
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/auth': typeof ApiAuthIndexRoute
   '/api/admin/access-codes/revoke': typeof ApiAdminAccessCodesRevokeRoute
+  '/api/admin/packages/active': typeof ApiAdminPackagesActiveRoute
   '/api/delivery/file/$id': typeof ApiDeliveryFileIdRoute
 }
 export interface FileRoutesById {
@@ -208,7 +216,7 @@ export interface FileRoutesById {
   '/api/admin/access-codes': typeof ApiAdminAccessCodesRouteWithChildren
   '/api/admin/access-codes.json': typeof ApiAdminAccessCodesDotjsonRoute
   '/api/admin/delivery-file': typeof ApiAdminDeliveryFileRoute
-  '/api/admin/packages': typeof ApiAdminPackagesRoute
+  '/api/admin/packages': typeof ApiAdminPackagesRouteWithChildren
   '/api/admin/showcase-video': typeof ApiAdminShowcaseVideoRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/checkout/$tier': typeof ApiCheckoutTierRoute
@@ -216,6 +224,7 @@ export interface FileRoutesById {
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/auth/': typeof ApiAuthIndexRoute
   '/api/admin/access-codes/revoke': typeof ApiAdminAccessCodesRevokeRoute
+  '/api/admin/packages/active': typeof ApiAdminPackagesActiveRoute
   '/api/delivery/file/$id': typeof ApiDeliveryFileIdRoute
 }
 export interface FileRouteTypes {
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/api/stripe/webhook'
     | '/api/auth/'
     | '/api/admin/access-codes/revoke'
+    | '/api/admin/packages/active'
     | '/api/delivery/file/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/api/stripe/webhook'
     | '/api/auth'
     | '/api/admin/access-codes/revoke'
+    | '/api/admin/packages/active'
     | '/api/delivery/file/$id'
   id:
     | '__root__'
@@ -290,6 +301,7 @@ export interface FileRouteTypes {
     | '/api/stripe/webhook'
     | '/api/auth/'
     | '/api/admin/access-codes/revoke'
+    | '/api/admin/packages/active'
     | '/api/delivery/file/$id'
   fileRoutesById: FileRoutesById
 }
@@ -307,7 +319,7 @@ export interface RootRouteChildren {
   ApiAdminAccessCodesRoute: typeof ApiAdminAccessCodesRouteWithChildren
   ApiAdminAccessCodesDotjsonRoute: typeof ApiAdminAccessCodesDotjsonRoute
   ApiAdminDeliveryFileRoute: typeof ApiAdminDeliveryFileRoute
-  ApiAdminPackagesRoute: typeof ApiAdminPackagesRoute
+  ApiAdminPackagesRoute: typeof ApiAdminPackagesRouteWithChildren
   ApiAdminShowcaseVideoRoute: typeof ApiAdminShowcaseVideoRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCheckoutTierRoute: typeof ApiCheckoutTierRoute
@@ -466,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminAccessCodesRevokeRouteImport
       parentRoute: typeof ApiAdminAccessCodesRoute
     }
+    '/api/admin/packages/active': {
+      id: '/api/admin/packages/active'
+      path: '/active'
+      fullPath: '/api/admin/packages/active'
+      preLoaderRoute: typeof ApiAdminPackagesActiveRouteImport
+      parentRoute: typeof ApiAdminPackagesRoute
+    }
     '/api/delivery/file/$id': {
       id: '/api/delivery/file/$id'
       path: '/api/delivery/file/$id'
@@ -487,6 +506,17 @@ const ApiAdminAccessCodesRouteChildren: ApiAdminAccessCodesRouteChildren = {
 const ApiAdminAccessCodesRouteWithChildren =
   ApiAdminAccessCodesRoute._addFileChildren(ApiAdminAccessCodesRouteChildren)
 
+interface ApiAdminPackagesRouteChildren {
+  ApiAdminPackagesActiveRoute: typeof ApiAdminPackagesActiveRoute
+}
+
+const ApiAdminPackagesRouteChildren: ApiAdminPackagesRouteChildren = {
+  ApiAdminPackagesActiveRoute: ApiAdminPackagesActiveRoute,
+}
+
+const ApiAdminPackagesRouteWithChildren =
+  ApiAdminPackagesRoute._addFileChildren(ApiAdminPackagesRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ActivateRoute: ActivateRoute,
@@ -501,7 +531,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminAccessCodesRoute: ApiAdminAccessCodesRouteWithChildren,
   ApiAdminAccessCodesDotjsonRoute: ApiAdminAccessCodesDotjsonRoute,
   ApiAdminDeliveryFileRoute: ApiAdminDeliveryFileRoute,
-  ApiAdminPackagesRoute: ApiAdminPackagesRoute,
+  ApiAdminPackagesRoute: ApiAdminPackagesRouteWithChildren,
   ApiAdminShowcaseVideoRoute: ApiAdminShowcaseVideoRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCheckoutTierRoute: ApiCheckoutTierRoute,

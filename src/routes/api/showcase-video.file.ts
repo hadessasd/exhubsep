@@ -10,8 +10,10 @@ export const Route = createFileRoute("/api/showcase-video/file")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const { parseShowcaseSlot } = await import("@/lib/core/showcase-slot");
+        const slot = parseShowcaseSlot(new URL(request.url).searchParams.get("slot"));
         const { getShowcaseFileMeta, readShowcaseBytes } = await import("@/lib/server/showcase");
-        const meta = await getShowcaseFileMeta();
+        const meta = await getShowcaseFileMeta(slot);
         if (!meta || !meta.size) return new Response("No video", { status: 404 });
         const base = {
           "content-type": meta.mime,
@@ -27,7 +29,7 @@ export const Route = createFileRoute("/api/showcase-video/file")({
         if (range) {
           // cap each chunk at 4 MB so a single request never loads the whole file
           const end = Math.min(range.end, range.start + 4 * 1024 * 1024 - 1);
-          const chunk = await readShowcaseBytes(range.start, end);
+          const chunk = await readShowcaseBytes(slot, range.start, end);
           return new Response(new Uint8Array(chunk), {
             status: 206,
             headers: {
@@ -37,7 +39,7 @@ export const Route = createFileRoute("/api/showcase-video/file")({
             },
           });
         }
-        const all = await readShowcaseBytes(0, meta.size - 1);
+        const all = await readShowcaseBytes(slot, 0, meta.size - 1);
         return new Response(new Uint8Array(all), {
           status: 200,
           headers: { ...base, "content-length": String(all.byteLength) },

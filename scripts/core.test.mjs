@@ -188,3 +188,15 @@ test("package patch validation", () => {
   assert.ok(isStripePaymentLink("https://buy.stripe.com/abc123"));
   assert.ok(!isStripePaymentLink("http://buy.stripe.com/abc123"));
 });
+
+import { isShowcaseSlot, parseShowcaseSlot, DEFAULT_SLOT_HEADING } from "../src/lib/core/showcase-slot.ts";
+
+test("showcase slots parse and alias home to top", () => {
+  assert.ok(isShowcaseSlot("top") && isShowcaseSlot("bottom"));
+  assert.ok(!isShowcaseSlot("home") && !isShowcaseSlot("sat"));
+  assert.equal(parseShowcaseSlot("bottom"), "bottom");
+  assert.equal(parseShowcaseSlot("home"), "top");
+  assert.equal(parseShowcaseSlot(null), "top");
+  assert.equal(parseShowcaseSlot("nope", "bottom"), "bottom");
+  assert.equal(DEFAULT_SLOT_HEADING.top, "Product working in real time");
+});

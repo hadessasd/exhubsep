@@ -141,3 +141,22 @@ and cannot enumerate codes.
 **Redemption:** `POST /api/access-codes/redeem` (signed-in, rate-limited per
 user and IP). Invalid, revoked, or already-used codes share a generic error,
 except when the same user retries a code they already redeemed.
+
+## 9. Hiding packages
+
+Packages are never hard-deleted. The admin can hide (deactivate) a package so it
+disappears from the homepage, pricing page, product pages and checkout, while
+paid orders and delivery stay intact. The change is session-checked and
+audit-logged (`package.hide` / `package.restore`). At least one package must
+stay visible. The webhook still maps payments using every package's price,
+including hidden ones, so a late payment on an old link can be matched.
+
+## 10. Two homepage video slots
+
+The showcase is now two independent slots, `top` and `bottom`, stored in
+`category_showcase_videos` (`migrations/0019_package_active_and_video_slots.sql`).
+The previous single `home` row is migrated to `top`. Each slot is an admin
+upload or URL, served with Range/206 at `/api/showcase-video/file?slot=top|bottom`
+(a request with no slot still serves `top`). Non-admins cannot upload, replace
+or clear either slot. Empty slots show a placeholder. The admin chooses the
+files; nothing is bundled in the app.

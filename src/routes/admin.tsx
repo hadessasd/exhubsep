@@ -39,7 +39,7 @@ const TABS = [
   { id: "orders", label: "Orders", icon: ShoppingBag },
   { id: "delivery", label: "Delivery", icon: Package },
   { id: "codes", label: "Access codes", icon: KeyRound },
-  { id: "video", label: "Showcase video", icon: Film },
+  { id: "video", label: "Homepage videos", icon: Film },
   { id: "reviews", label: "Reviews", icon: MessageSquare },
   { id: "audit", label: "Audit log", icon: History },
 ] as const;

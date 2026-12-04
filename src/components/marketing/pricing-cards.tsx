@@ -17,8 +17,17 @@ export function BuyLink({ tier, className, children }: { tier: string; className
 export function PricingCards({ packages, compact }: { packages?: CatalogPackage[]; compact?: boolean }) {
   const fromCtx = useCatalog();
   const list = packages && packages.length ? packages : fromCtx.length ? fromCtx : DEFAULT_PACKAGES.map((p) => ({ ...p, priceCents: p.price * 100 }));
+  const cols = list.length;
   return (
-    <div className={cn("grid items-stretch gap-6 lg:grid-cols-3", compact && "gap-4")}>
+    <div
+      className={cn(
+        "grid items-stretch gap-6",
+        compact && "gap-4",
+        cols <= 1 && "mx-auto max-w-lg",
+        cols === 2 && "mx-auto max-w-4xl lg:grid-cols-2",
+        cols >= 3 && "lg:grid-cols-3",
+      )}
+    >
       {list.map((p) => (
         <div
           key={p.slug}

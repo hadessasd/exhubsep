@@ -67,11 +67,21 @@ nothing is lost when it does.
 4. **Access codes** tab (optional): generate website-only codes that unlock a
    package for the student who redeems them while signed in. Download the JSON
    list from that tab and store it securely — it contains the plaintext codes.
-5. **Showcase video** tab: upload the screen recording of the prep app (MP4/WebM/MOV,
-   max 60 MB) or paste a YouTube/Vimeo URL. It appears on the homepage under
-   "Product working in real time".
+5. **Homepage videos** tab: upload or paste a link for the **top** slot
+   (under the pricing cards, “Product working in real time”) and the **bottom**
+   slot (near the footer). Either slot shows a placeholder until you add a video.
+   Uploads are MP4/WebM/MOV, max 60 MB.
 6. Do a test purchase (or use Stripe test mode) and confirm the order shows as
    **paid** in **Orders** and the buyer sees the package on `/orders`.
+
+## Render build
+
+Render's build command is `npm ci --include=dev && npm run build:render` on
+Node 22 (currently 22.22.0, npm 10). `package-lock.json` must stay committed
+and in sync with `package.json`. If you add or change a dependency, run
+`npm install` on Node 22 and commit the updated lockfile. `npm ci` will fail
+the deploy if the two files drift (for example a missing nested package such
+as `lru-cache@11.5.4`).
 
 ## Local development
 

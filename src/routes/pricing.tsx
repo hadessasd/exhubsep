@@ -55,6 +55,7 @@ function PricingPage() {
         </div>
       </section>
 
+      {packages.length === 3 ? (
       <section className="py-16">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <h2 className="text-center text-2xl font-extrabold">Compare packages</h2>
@@ -82,6 +83,7 @@ function PricingPage() {
           </div>
         </div>
       </section>
+      ) : null}
 
       <section className="py-8">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">

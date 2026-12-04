@@ -49,15 +49,15 @@ export const getPublicCatalog = createServerFn({ method: "GET" }).handler(() =>
 
 export const getHomeData = createServerFn({ method: "GET" }).handler(() =>
   safe(async () => {
-    const { getShowcase } = await import("./showcase");
+    const { getShowcases } = await import("./showcase");
     const { listPublicReviews } = await import("./reviews");
     const { listPublicPackages } = await import("./packages");
-    const [showcase, reviews, packages] = await Promise.all([
-      getShowcase(),
+    const [videos, reviews, packages] = await Promise.all([
+      getShowcases(),
       listPublicReviews(),
       listPublicPackages(),
     ]);
-    return { showcase, reviews, packages };
+    return { videos, showcase: videos.top, reviews, packages };
   }),
 );
 
@@ -322,14 +322,21 @@ export const adminGetShowcase = createServerFn({ method: "GET" })
     safe(async () => {
       const { requireFnAdmin } = await import("./guard");
       await requireFnAdmin(context.bearerToken);
-      const { getShowcase } = await import("./showcase");
-      return getShowcase();
+      const { getShowcases } = await import("./showcase");
+      return getShowcases();
     }),
   );
 
 export const adminSaveShowcaseMeta = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ label: z.string().max(140), externalUrl: z.string().max(2000) }))
+  .validator(
+    z.object({
+      slot: z.enum(["top", "bottom"]),
+      heading: z.string().max(120).optional(),
+      label: z.string().max(140),
+      externalUrl: z.string().max(2000),
+    }),
+  )
   .handler(({ context, data }) =>
     safe(async () => {
       const { requireFnAdmin } = await import("./guard");
@@ -340,23 +347,43 @@ export const adminSaveShowcaseMeta = createServerFn({ method: "POST" })
       if (data.externalUrl.trim() && !url) throw new HttpError(400, "Enter a full https:// video link");
       const { saveShowcaseMeta } = await import("./showcase");
       const { audit } = await import("./audit");
-      await saveShowcaseMeta({ label: cleanText(data.label, 140) || null, externalUrl: url });
-      await audit(admin, "showcase.meta", "home", { url }, await adminIp());
+      await saveShowcaseMeta(data.slot, {
+        heading: data.heading ? cleanText(data.heading, 120) : null,
+        label: cleanText(data.label, 140) || null,
+        externalUrl: url,
+      });
+      await audit(admin, "showcase.meta", data.slot, { url }, await adminIp());
       return { ok: true };
     }),
   );
 
 export const adminClearShowcaseFile = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .handler(({ context }) =>
+  .validator(z.object({ slot: z.enum(["top", "bottom"]) }))
+  .handler(({ context, data }) =>
     safe(async () => {
       const { requireFnAdmin } = await import("./guard");
       const admin = await requireFnAdmin(context.bearerToken);
       const { clearShowcaseFile } = await import("./showcase");
       const { audit } = await import("./audit");
-      await clearShowcaseFile();
-      await audit(admin, "showcase.file.clear", "home", undefined, await adminIp());
+      await clearShowcaseFile(data.slot);
+      await audit(admin, "showcase.file.clear", data.slot, undefined, await adminIp());
       return { ok: true };
+    }),
+  );
+
+export const adminSetPackageActiveFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ tier: tierSchema, active: z.boolean() }))
+  .handler(({ context, data }) =>
+    safe(async () => {
+      const { requireFnAdmin } = await import("./guard");
+      const admin = await requireFnAdmin(context.bearerToken);
+      const { setPackageActive } = await import("./packages");
+      const { audit } = await import("./audit");
+      const pkg = await setPackageActive(data.tier, data.active, admin.email ?? admin.id);
+      await audit(admin, data.active ? "package.restore" : "package.hide", pkg.tier, { active: pkg.active }, await adminIp());
+      return pkg;
     }),
   );
 

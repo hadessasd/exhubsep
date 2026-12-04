@@ -4,6 +4,7 @@ import { Shell } from "@/components/layout/shell";
 import { Button } from "@/components/ui/button";
 import { PricingCards } from "@/components/marketing/pricing-cards";
 import { ShowcaseVideo } from "@/components/marketing/showcase-video";
+import { DEFAULT_SLOT_EYEBROW, DEFAULT_SLOT_HEADING } from "@/lib/core/showcase-slot";
 import {
   FaqList,
   FeaturesGrid,
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/")({
     try {
       return await getHomeData();
     } catch {
-      return { showcase: null, reviews: null, packages: null };
+      return { videos: { top: null, bottom: null }, showcase: null, reviews: null, packages: null };
     }
   },
   head: () => ({
@@ -119,6 +120,20 @@ function HomePage() {
         </div>
       </section>
 
+      {/* Top video — second section */}
+      <section id="demo" className="scroll-mt-20 py-16 sm:py-20">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <SectionHeading
+            eyebrow={DEFAULT_SLOT_EYEBROW.top}
+            title={data.videos?.top?.heading || data.showcase?.heading || DEFAULT_SLOT_HEADING.top}
+            sub="A real session in the ExamHub prep app: adaptive questions, instant AI explanations and your progress updating as you go."
+          />
+          <div className="mt-12">
+            <ShowcaseVideo data={data.videos?.top ?? data.showcase ?? null} />
+          </div>
+        </div>
+      </section>
+
       {/* Hero */}
       <section className="relative overflow-hidden bg-surface-2">
         <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-16 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
@@ -155,20 +170,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* Product working in real time */}
-      <section id="demo" className="scroll-mt-20 py-20">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <SectionHeading
-            eyebrow="See it live"
-            title="Product working in real time"
-            sub="A real session in the ExamHub prep app: adaptive questions, instant AI explanations and your progress updating as you go."
-          />
-          <div className="mt-12">
-            <ShowcaseVideo data={data.showcase} />
-          </div>
-        </div>
-      </section>
-
       {/* Features */}
       <section id="features" className="scroll-mt-20 bg-surface-2 py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -199,6 +200,21 @@ function HomePage() {
           <SectionHeading eyebrow="Reviews" title="What verified students say" />
           <div className="mt-10">
             <ReviewsSection data={data.reviews} />
+          </div>
+        </div>
+      </section>
+
+
+      {/* Bottom video */}
+      <section id="video-bottom" className="scroll-mt-20 bg-surface-2 py-16 sm:py-20">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <SectionHeading
+            eyebrow={DEFAULT_SLOT_EYEBROW.bottom}
+            title={data.videos?.bottom?.heading || DEFAULT_SLOT_HEADING.bottom}
+            sub="Another look at how ExamHub works — added by the admin, just like the video above."
+          />
+          <div className="mt-12">
+            <ShowcaseVideo data={data.videos?.bottom ?? null} />
           </div>
         </div>
       </section>

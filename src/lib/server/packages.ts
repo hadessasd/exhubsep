@@ -6,7 +6,7 @@ import { DEFAULT_PACKAGES, type Package } from "@/lib/data/catalog";
 import { STRIPE_PAYMENT_LINKS } from "@/lib/data/stripe";
 import { HttpError } from "./http";
 
-export type PublicPackage = Package & { priceCents: number; highlighted: boolean };
+export type PublicPackage = Package & { priceCents: number; highlighted: boolean; active: boolean };
 
 export type AdminPackage = PublicPackage & {
   stripePaymentLink: string;
@@ -29,6 +29,7 @@ function fallback(tier: Tier): AdminPackage {
     ...p,
     priceCents: p.price * 100,
     highlighted: !!p.highlighted,
+    active: true,
     stripePaymentLink: STRIPE_PAYMENT_LINKS[tier],
     updatedAt: null,
     updatedBy: null,
@@ -50,6 +51,7 @@ function rowToAdmin(r: Record<string, unknown>): AdminPackage {
     bestFor: String(r.best_for ?? ""),
     features: parseFeatures(r.features_json),
     highlighted: Boolean(r.highlighted),
+    active: r.active !== false && r.active !== "f" && r.active !== 0,
     stripePaymentLink: String(r.stripe_payment_link ?? ""),
     updatedAt: r.updated_at ? new Date(r.updated_at as string).toISOString() : null,
     updatedBy: (r.updated_by as string) ?? null,
@@ -72,7 +74,12 @@ async function loadAll(): Promise<AdminPackage[]> {
 }
 
 export async function listPublicPackages(): Promise<PublicPackage[]> {
-  return (await loadAll()).map(toPublic);
+  return (await loadAll()).filter((p) => p.active).map(toPublic);
+}
+
+export async function isPackageActive(tier: Tier): Promise<boolean> {
+  const p = (await loadAll()).find((x) => x.tier === tier);
+  return !!p?.active;
 }
 
 export async function listAdminPackages(): Promise<AdminPackage[]> {
@@ -95,7 +102,38 @@ export async function priceMap(): Promise<Record<Tier, number>> {
 
 export async function paymentLinkFor(tier: Tier): Promise<string> {
   const p = await getAdminPackage(tier);
+  if (!p.active) throw new HttpError(404, "Unknown package");
   return p.stripePaymentLink || STRIPE_PAYMENT_LINKS[tier];
+}
+
+/** Hide or restore a package. Soft-delete: rows and paid orders are kept. */
+export async function setPackageActive(tier: Tier, active: boolean, updatedBy: string): Promise<AdminPackage> {
+  const all = await loadAll();
+  if (active === false) {
+    const remaining = all.filter((p) => p.tier !== tier && p.active);
+    if (!remaining.length) {
+      throw new HttpError(400, "Keep at least one package visible on the site");
+    }
+  }
+  // Ensure a catalog row exists so the flag persists (fallbacks aren't stored).
+  const current = all.find((p) => p.tier === tier) ?? fallback(tier);
+  const sql = await getSql();
+  await sql`
+    INSERT INTO package_catalog (
+      tier, name, short_name, price_cents, currency, tagline, description, best_for,
+      features_json, highlighted, stripe_payment_link, active, updated_at, updated_by
+    ) VALUES (
+      ${current.tier}, ${current.name}, ${current.shortName}, ${current.priceCents}, 'usd',
+      ${current.tagline}, ${current.description}, ${current.bestFor},
+      ${JSON.stringify(current.features)}, ${current.highlighted}, ${current.stripePaymentLink},
+      ${active}, now(), ${updatedBy}
+    )
+    ON CONFLICT (tier) DO UPDATE SET
+      active = EXCLUDED.active,
+      updated_at = now(),
+      updated_by = EXCLUDED.updated_by
+  `;
+  return getAdminPackage(tier);
 }
 
 export async function savePackage(input: unknown, updatedBy: string): Promise<AdminPackage> {

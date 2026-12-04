@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Loader2, Save } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatUsd, TIERS, type Tier } from "@/lib/core/payments";
-import { adminGetPackages, adminSavePackageFn } from "@/lib/server/fns";
+import { adminGetPackages, adminSavePackageFn, adminSetPackageActiveFn } from "@/lib/server/fns";
 
 type Pkg = Awaited<ReturnType<typeof adminGetPackages>>[number];
 
@@ -50,15 +50,17 @@ export function PackagesPanel() {
               >
                 {p?.shortName ?? t}
                 <span className="ml-2 text-xs font-medium text-muted">{p ? formatUsd(p.priceCents) : ""}</span>
+                {p && !p.active ? <span className="ml-2 rounded-full bg-bg-soft px-1.5 text-[10px] font-bold uppercase text-muted">Hidden</span> : null}
               </button>
             );
           })}
         </div>
       </div>
       <PackageForm
-        key={current.tier + (current.updatedAt ?? "")}
+        key={current.tier + (current.updatedAt ?? "") + String(current.active)}
         pkg={current}
         busy={busy}
+        canHide={(list.filter((p) => p.active && p.tier !== current.tier).length > 0)}
         onSave={async (body) => {
           setBusy(true);
           try {
@@ -71,12 +73,26 @@ export function PackagesPanel() {
             setBusy(false);
           }
         }}
+        onToggleActive={async (active) => {
+          const action = active ? "restore this package to the site" : "hide this package from the site (existing orders stay in place; you can restore it later)";
+          if (!confirm(`Are you sure you want to ${action}?`)) return;
+          setBusy(true);
+          try {
+            const saved = await adminSetPackageActiveFn({ data: { tier: current.tier, active } });
+            setList((prev) => (prev ?? []).map((p) => (p.tier === saved.tier ? { ...p, ...saved } : p)));
+            toast.success(active ? `${saved.name} is visible again` : `${saved.name} is hidden from the site`);
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : "Could not update visibility");
+          } finally {
+            setBusy(false);
+          }
+        }}
       />
     </div>
   );
 }
 
-function PackageForm({ pkg, busy, onSave }: { pkg: Pkg; busy: boolean; onSave: (b: Record<string, unknown>) => Promise<void> }) {
+function PackageForm({ pkg, busy, canHide, onSave, onToggleActive }: { pkg: Pkg; busy: boolean; canHide: boolean; onSave: (b: Record<string, unknown>) => Promise<void>; onToggleActive: (active: boolean) => Promise<void> }) {
   const [name, setName] = useState(pkg.name);
   const [shortName, setShortName] = useState(pkg.shortName);
   const [price, setPrice] = useState(String(pkg.priceCents / 100));
@@ -148,6 +164,29 @@ function PackageForm({ pkg, busy, onSave }: { pkg: Pkg; busy: boolean; onSave: (
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Save {shortName || "package"}
         </Button>
+        {pkg.active ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            disabled={busy || !canHide}
+            onClick={() => void onToggleActive(false)}
+          >
+            <EyeOff className="h-4 w-4" />
+            Remove from site
+          </Button>
+        ) : (
+          <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void onToggleActive(true)}>
+            <Eye className="h-4 w-4" />
+            Restore to site
+          </Button>
+        )}
+        {pkg.active && !canHide ? (
+          <p className="text-xs text-muted">Keep at least one package visible on the site.</p>
+        ) : null}
+        {!pkg.active ? (
+          <p className="text-xs text-muted">This package is hidden from the homepage, pricing and checkout. Paid orders are unchanged.</p>
+        ) : null}
       </div>
     </form>
   );
