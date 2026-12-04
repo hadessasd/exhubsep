@@ -9,7 +9,6 @@ export const Route = createFileRoute("/robots.txt")({
 Allow: /
 Disallow: /admin
 Disallow: /orders
-Disallow: /activate
 Disallow: /api/
 
 Sitemap: ${origin}/sitemap.xml

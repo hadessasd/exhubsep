@@ -1,73 +1,98 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { json } from "@/lib/server/http";
+import { upsertPaidSession } from "@/lib/server/stripe-payments";
 
-/**
- * Stripe webhook. Signature is ALWAYS verified with STRIPE_WEBHOOK_SECRET.
- * (Unsigned events are accepted only in local development with
- * ALLOW_UNSIGNED_STRIPE_WEBHOOKS=1 and NODE_ENV !== "production".)
- * Each event id is processed at most once (stripe_events), and order writes are
- * idempotent on the checkout session id.
- */
 export const Route = createFileRoute("/api/stripe/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
-        const allowUnsigned =
-          process.env.NODE_ENV !== "production" && process.env.ALLOW_UNSIGNED_STRIPE_WEBHOOKS === "1";
+        const apiKey = process.env.STRIPE_SECRET_KEY?.trim();
         const body = await request.text();
-        if (body.length > 512 * 1024) return json({ error: "Payload too large" }, 413);
 
-        type Evt = { id: string; type: string; data: { object: Record<string, unknown> } };
-        let event: Evt;
         try {
-          if (secret) {
-            const sig = request.headers.get("stripe-signature");
-            if (!sig) return json({ error: "Missing signature" }, 400);
+          let event: {
+            type: string;
+            data: { object: Record<string, unknown> };
+          };
+
+          if (secret && apiKey) {
             const Stripe = (await import("stripe")).default;
-            const stripe = new Stripe(process.env.STRIPE_SECRET_KEY?.trim() || "sk_unused_for_signature_check");
-            event = stripe.webhooks.constructEvent(body, sig, secret) as unknown as Evt;
-          } else if (allowUnsigned) {
-            event = JSON.parse(body) as Evt;
-          } else {
-            console.error("[stripe webhook] STRIPE_WEBHOOK_SECRET is not set — rejecting event");
-            return json({ error: "Webhook not configured" }, 503);
-          }
-        } catch {
-          return json({ error: "Invalid signature" }, 400);
-        }
-        if (!event?.id || !event.type) return json({ error: "Bad event" }, 400);
-
-        try {
-          const { getSql } = await import("@/lib/db");
-          const sql = await getSql();
-          const seen = (await sql`SELECT id FROM stripe_events WHERE id = ${event.id} LIMIT 1`) as unknown[];
-          if (seen.length) return json({ received: true, duplicate: true });
-
-          const orders = await import("@/lib/server/orders");
-          const obj = event.data.object;
-          switch (event.type) {
-            case "checkout.session.completed":
-            case "checkout.session.async_payment_succeeded":
-              await orders.recordCheckoutSession(obj as unknown as import("@/lib/server/orders").StripeSessionLike);
-              break;
-            case "checkout.session.async_payment_failed":
-              await orders.setStatusBySession(String(obj.id), "failed");
-              break;
-            case "charge.refunded": {
-              const pi = typeof obj.payment_intent === "string" ? obj.payment_intent : null;
-              if (pi && obj.refunded === true) await orders.markRefundedByPaymentIntent(pi);
-              break;
+            const stripe = new Stripe(apiKey);
+            const sig = request.headers.get("stripe-signature");
+            if (!sig) {
+              return new Response(JSON.stringify({ error: "Missing signature" }), {
+                status: 400,
+                headers: { "content-type": "application/json" },
+              });
             }
-            default:
-              break; // ignore other event types
+            const constructed = stripe.webhooks.constructEvent(
+              body,
+              sig,
+              secret,
+            );
+            event = constructed as unknown as typeof event;
+          } else {
+            // Dev / missing secrets: accept JSON body (never use in production without secret)
+            event = JSON.parse(body);
           }
-          await sql`INSERT INTO stripe_events (id, type) VALUES (${event.id}, ${event.type}) ON CONFLICT (id) DO NOTHING`;
-          return json({ received: true });
+
+          if (event.type === "checkout.session.completed") {
+            const session = event.data.object as {
+              id: string;
+              payment_status?: string;
+              status?: string;
+              amount_total?: number | null;
+              currency?: string | null;
+              client_reference_id?: string | null;
+              payment_intent?: string | { id: string } | null;
+              customer_details?: { email?: string | null } | null;
+              customer_email?: string | null;
+              metadata?: Record<string, string> | null;
+              mode?: string;
+            };
+
+            const paid =
+              session.payment_status === "paid" ||
+              session.status === "complete";
+            if (paid && session.id) {
+              const pi =
+                typeof session.payment_intent === "string"
+                  ? session.payment_intent
+                  : session.payment_intent?.id ?? null;
+              const productKey =
+                session.client_reference_id ||
+                session.metadata?.product_key ||
+                undefined;
+              await upsertPaidSession({
+                sessionId: session.id,
+                paymentIntent: pi,
+                amountCents: session.amount_total ?? 0,
+                currency: session.currency ?? "usd",
+                productKey,
+                productLabel: session.metadata?.product_label ?? null,
+                customerEmail:
+                  session.customer_details?.email ||
+                  session.customer_email ||
+                  null,
+                meta: {
+                  mode: session.mode,
+                  metadata: session.metadata,
+                },
+              });
+            }
+          }
+
+          return new Response(JSON.stringify({ received: true }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
         } catch (err) {
-          console.error("[stripe webhook] processing failed", err);
-          // 500 → Stripe retries; processing is idempotent.
-          return json({ error: "Processing failed" }, 500);
+          const msg = err instanceof Error ? err.message : "Webhook error";
+          console.error("[stripe webhook]", msg);
+          return new Response(JSON.stringify({ error: msg }), {
+            status: 400,
+            headers: { "content-type": "application/json" },
+          });
         }
       },
     },

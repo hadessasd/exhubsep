@@ -7,14 +7,11 @@ import {
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/lib/auth/provider";
 import { CreatedWithGrokBanner } from "@/components/created-with-grok-banner";
-import { CatalogProvider } from "@/lib/catalog-context";
-import { DEFAULT_PACKAGES } from "@/lib/data/catalog";
-import { getPublicCatalog } from "@/lib/server/fns";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "ExamHub";
 const APP_DESC =
-  "ExamHub is an SAT prep platform: adaptive practice, full-length practice tests, AI tutor explanations, study plans and progress analytics. Standard, Pro and Premium packages.";
+  "ExamHub — SAT & ACT pathways, Universal Proctor Bypass, LockDown Browser, Honorlock, Proctorio and all major proctoring tools. Research papers & internships. Crypto & gift card checkout.";
 
 const host = import.meta.env.VITE_PUBLIC_HOSTNAME;
 const ogImage = host
@@ -26,41 +23,32 @@ export const Route = createRootRoute({
   // bearer auth) and flips Admin UI on every navigation. Header resolves it
   // client-side once the session is ready.
   beforeLoad: async () => ({ isAdmin: false as boolean }),
-  loader: async () => {
-    try {
-      return { packages: await getPublicCatalog() };
-    } catch {
-      return {
-        packages: DEFAULT_PACKAGES.map((p) => ({ ...p, priceCents: Math.round(p.price * 100) })),
-      };
-    }
-  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: `${APP_NAME} | Adaptive SAT Prep, Practice Tests & AI Tutor` },
+      { title: `${APP_NAME} | SAT ACT Proctoring Exam Prep Marketplace` },
       { name: "description", content: APP_DESC },
       {
         name: "keywords",
         content:
-          "SAT prep, digital SAT, SAT practice test, SAT study plan, AI tutor, SAT question bank, ExamHub",
+          "ExamHub, SAT prep, ACT prep, LockDown Browser, Honorlock, Proctorio, Universal Proctor Bypass, ProctorU, online proctoring, exam support, research paper, internship, crypto gift card",
       },
       { name: "author", content: "ExamHub" },
       { name: "robots", content: "index, follow, max-image-preview:large" },
-      { name: "theme-color", content: "#4f46e5" },
+      { name: "theme-color", content: "#c45c26" },
       { name: "apple-mobile-web-app-title", content: APP_NAME },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: APP_NAME },
       {
         property: "og:title",
-        content: `${APP_NAME} | Adaptive SAT Prep`,
+        content: `${APP_NAME} | SAT ACT Proctoring Exam Prep`,
       },
       { property: "og:description", content: APP_DESC },
       { name: "twitter:card", content: "summary_large_image" },
       {
         name: "twitter:title",
-        content: `${APP_NAME} | Adaptive SAT Prep`,
+        content: `${APP_NAME} | Exam Prep Marketplace`,
       },
       { name: "twitter:description", content: APP_DESC },
       ...(ogImage
@@ -97,7 +85,6 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-  const data = Route.useLoaderData();
   return (
     <html lang="en" suppressHydrationWarning className="overflow-x-hidden">
       <head>
@@ -106,15 +93,13 @@ function RootComponent() {
       <body className="overflow-x-hidden">
         <CreatedWithGrokBanner />
         <AuthProvider>
-          <CatalogProvider packages={data?.packages}>
-            <Outlet />
-            <Toaster
-              position="top-center"
-              richColors
-              closeButton
-              toastOptions={{ className: "font-sans" }}
-            />
-          </CatalogProvider>
+          <Outlet />
+          <Toaster
+            position="top-center"
+            richColors
+            closeButton
+            toastOptions={{ className: "font-sans" }}
+          />
         </AuthProvider>
         <Scripts />
       </body>

@@ -1,26 +1,35 @@
 /**
- * Admin identity — SERVER-ONLY (never import from client components).
+ * HARD-LOCKED admin identity for ExamHub.
  *
- * The admin is whoever is signed in (server-verified Better Auth session) with
- * this email. Set ADMIN_EMAIL in the server environment to change it; the
- * client can never supply or override it. Sign-up with this address over HTTP
- * is blocked in auth/server.ts, so nobody can "register as admin".
+ * This is the ONLY source of truth for who can access admin. It cannot be
+ * changed via query params, request body, env vars, or client UI. Server
+ * checks always compare against this frozen constant.
+ *
+ * Do not re-export a mutable copy. Do not accept an admin email from the client.
  */
-const DEFAULT_ADMIN_EMAIL = "minjunnios@gmail.com";
+export const LOCKED_ADMIN_EMAIL = Object.freeze(
+  "minjunnios@gmail.com" as const,
+);
 
-export function getAdminEmail(): string {
-  const fromEnv =
-    typeof process !== "undefined" ? process.env.ADMIN_EMAIL?.trim().toLowerCase() : "";
-  return fromEnv || DEFAULT_ADMIN_EMAIL;
+/** Canonical admin email — frozen string, always lowercase-compare. */
+export function getLockedAdminEmail(): string {
+  return LOCKED_ADMIN_EMAIL;
 }
 
-/** Constant-time compare against the configured admin email. */
-export function isAdminEmail(email: string | null | undefined): boolean {
+/**
+ * Constant-time-ish email compare (length + char walk). Only true for the
+ * single locked admin address. Never trust a client-supplied "isAdmin" flag.
+ */
+export function isLockedAdminEmail(
+  email: string | null | undefined,
+): boolean {
   if (!email || typeof email !== "string") return false;
   const a = email.trim().toLowerCase();
-  const b = getAdminEmail();
+  const b = LOCKED_ADMIN_EMAIL;
   if (a.length !== b.length) return false;
   let mismatch = 0;
-  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  for (let i = 0; i < a.length; i++) {
+    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
   return mismatch === 0;
 }

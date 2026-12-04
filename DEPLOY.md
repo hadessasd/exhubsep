@@ -1,92 +1,90 @@
-# Deploying ExamHub SAT Prep
+# ExamHub — Deploy to Render (via GitHub)
 
-TanStack Start (Node server) + Postgres + better-auth + Stripe Payment Links.
+## Zip contents
 
-## 1. Environment variables
+Upload the repo root to GitHub (all files from this package). Do **not** upload `node_modules`.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | **Yes in production** | Postgres connection string. The production Node build does not ship the embedded PGlite fallback, so the server cannot start serving data without it. (In dev/preview, PGlite is used and data is not durable.) |
-| `BETTER_AUTH_SECRET` | Yes | Session signing secret (32+ random chars). Rotate it after this release. |
-| `BETTER_AUTH_URL` | Yes | Public site URL, e.g. `https://examhub.shop`. |
-| `STRIPE_WEBHOOK_SECRET` | Yes | `whsec_...` from the Stripe webhook endpoint. Without it the webhook returns 503 and nothing is marked paid. |
-| `STRIPE_SECRET_KEY` | Recommended | `sk_live_...` (restricted key with read access to Checkout Sessions is enough). Used to confirm a session on the success page if the webhook is late. |
-| `ADMIN_EMAIL` | Recommended | The only account that can open `/admin`. Defaults to `minjunnios@gmail.com`. |
-| `ADMIN_INITIAL_PASSWORD` | First deploy | Creates the admin account if it does not exist (min 12 chars). Remove it afterwards. |
-| `ADMIN_PASSWORD_RESET` | Optional | Set to `1` together with `ADMIN_INITIAL_PASSWORD` to replace the admin password and sign out all admin sessions. Remove after one boot. |
-| `ALLOW_UNSIGNED_STRIPE_WEBHOOKS` | Never in prod | Local development only; ignored when `NODE_ENV=production`. |
-| `ACCESS_CODE_SECRET` | Recommended | 16+ random chars used to encrypt access codes at rest so the admin JSON export can include plaintext. Falls back to `BETTER_AUTH_SECRET`. Rotating it does not break redemption (codes are looked up by hash) but older rows cannot be decrypted for export. |
-| `FILE_TOKEN_SECRET` | Optional | Signs short-lived delivery-file download URLs. Falls back to `BETTER_AUTH_SECRET`. |
+## Render setup
 
-Migrations in `migrations/` run automatically on boot and via `npm run db:migrate` during the Render build.
+1. **New Web Service** → connect the GitHub repo (or Blueprint with `render.yaml`).
+2. **Build command:** `npm ci --include=dev && npm run build:render`
+3. **Start command:** `npm start`
+4. **Environment variables:**
 
-## 2. Stripe setup
+| Key | Value |
+|-----|--------|
+| `NODE_ENV` | `production` |
+| `NITRO_PRESET` | `node-server` |
+| `VITE_AUTH_ENABLED` | `true` |
+| `BETTER_AUTH_URL` | `https://www.examhub.shop` (your public URL, no trailing slash) |
+| `BETTER_AUTH_SECRET` | long random secret (32+ chars) |
+| `DATABASE_URL` | Neon / Postgres connection string |
+| `STRIPE_SECRET_KEY` | `sk_live_…` |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` from Stripe webhook |
 
-The three packages default to these Payment Links (also stored in
-`package_catalog` and editable in **Admin → Packages**). The amount the link
-charges must stay in sync with the price you set in admin — that is what the
-webhook uses to decide the package.
+Optional: `SERIAL_ENCRYPTION_KEY` (defaults to auth secret).
 
-The current defaults (see `src/lib/data/stripe.ts`):
+## Stripe Payment Links (tier → URL)
 
-| Package | Price | Payment Link |
-| --- | --- | --- |
-| SAT Standard | $190 | https://buy.stripe.com/8x27sL3mm6ht9k1eqY83C03 |
-| SAT Pro | $450 | https://buy.stripe.com/6oUeVdbSSaxJdAhbeM83C00 |
-| SAT Premium | $890 | https://buy.stripe.com/00w3cv7CC8pB9k12Ig83C02 |
+Preferred checkout uses **Payment Links** (`buy.stripe.com`), not ad-hoc Checkout Sessions.
 
-For **each** Payment Link, in the Stripe dashboard:
+| Tier | Price | Payment Link |
+|------|-------|--------------|
+| Standard | $190 | `https://buy.stripe.com/8x27sL3mm6ht9k1eqY83C03` |
+| Pro | $450 | `https://buy.stripe.com/6oUeVdbSSaxJdAhbeM83C00` |
+| Premium | $890 | `https://buy.stripe.com/00w3cv7CC8pB9k12Ig83C02` |
 
-1. **After payment → Don't show confirmation page → redirect to**
-   `https://<your-domain>/activate?session_id={CHECKOUT_SESSION_ID}`
-2. Keep the price exactly $190 / $450 / $890 USD. The package is decided from the
-   amount actually paid; any other amount is saved as **needs review** for the admin.
-3. Archive the old ACT/GMAT/GRE/tool/bundle links so they can no longer be bought.
+- **SAT / ACT** products use the tier links above. Checkout appends `client_reference_id=<product-id>` (e.g. `sat-pro`, `act-premium`) so the webhook + `/activate` map the purchase.
+- **GMAT / GRE** Standard · Pro · Premium ship with **empty** Payment Link placeholders. Paste live `buy.stripe.com` URLs in **Admin → Delivery → Payment Links** (no fake URLs in the client bundle).
+- Buy Button IDs remain as a fallback when a Payment Link is missing.
 
-Webhook endpoint: `https://<your-domain>/api/stripe/webhook`, events:
+### Stripe Dashboard
 
-- `checkout.session.completed`
-- `checkout.session.async_payment_succeeded`
-- `checkout.session.async_payment_failed`
-- `charge.refunded`
+1. Payment Link / Buy Button **success URL:**  
+   `https://www.examhub.shop/activate?session_id={CHECKOUT_SESSION_ID}`
+2. Webhook endpoint:  
+   `https://www.examhub.shop/api/stripe/webhook`  
+   Event: `checkout.session.completed`
+3. Client reference IDs: `sat-standard` / `sat-pro` / `sat-premium` / `act-*` / `gmat-*` / `gre-*` / `research` / `internship`
 
-Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+## Post-payment
 
-## 3. Render
+1. Webhook (or activate fallback with `STRIPE_SECRET_KEY`) marks the session paid.
+2. Buyer opens `/activate`, picks OS, enters machine serial → auto-whitelist **active**.
+3. UI shows **auth code** (machine session token) + **app download** (admin delivery file upload and/or external link + instructions).
 
-`render.yaml` is a ready Blueprint. Attach a Render Postgres instance (or any
-Postgres) and set `DATABASE_URL`. The free plan sleeps; with Postgres attached
-nothing is lost when it does.
+## Admin delivery
 
-## 4. After deploying
+**Admin → Delivery**
 
-1. Sign in at `/login` with the admin email.
-2. **Packages** tab: confirm names, prices and Payment Links. If you change a
-   price, update the matching Stripe Payment Link to the same amount first.
-3. **Delivery** tab: fill the welcome text, setup steps, links and files for each package.
-4. **Access codes** tab (optional): generate website-only codes that unlock a
-   package for the student who redeems them while signed in. Download the JSON
-   list from that tab and store it securely — it contains the plaintext codes.
-5. **Homepage videos** tab: upload or paste a link for the **top** slot
-   (under the pricing cards, “Product working in real time”) and the **bottom**
-   slot (near the footer). Either slot shows a placeholder until you add a video.
-   Uploads are MP4/WebM/MOV, max 60 MB.
-6. Do a test purchase (or use Stripe test mode) and confirm the order shows as
-   **paid** in **Orders** and the buyer sees the package on `/orders`.
+- Per product/tier/OS scope: upload app file **and/or** set external download URL + buyer instructions / steps.
+- GMAT/GRE Payment Links: paste when ready.
+- Uploaded files are stored server-side and served at `/api/delivery/file/:id` (no secrets in the client bundle).
 
-## Render build
+## Daemon machine auth
 
-Render's build command is `npm ci --include=dev && npm run build:render` on
-Node 22 (currently 22.22.0, npm 10). `package-lock.json` must stay committed
-and in sync with `package.json`. If you add or change a dependency, run
-`npm install` on Node 22 and commit the updated lockfile. `npm ci` will fail
-the deploy if the two files drift (for example a missing nested package such
-as `lru-cache@11.5.4`).
+ExamHub Daemon calls:
 
-## Local development
+```text
+GET https://www.examhub.shop/api/auth?machineId=<SHA256 of serial>&os=macos&hostname=…&isAdmin=true
+```
+
+Response: `{ "authorized": true|false, "status": "active"|"pending"|… }`
+
+- Unknown machines auto-create as **pending** (Admin → Machines → Approve)
+- Stripe Activate with raw serial → **active** (matches Daemon hash)
+
+## Admin
+
+- Email: `minjunnios@gmail.com` (locked admin)
+- **Simulate** — fake pay + whitelist without Stripe
+- **Machines / Progress / Delivery**
+
+## Local build check (same as Render)
 
 ```bash
-npm install
-npm run dev          # http://localhost:8080, uses local PGlite
-npm run typecheck && npm run lint && npm test && npm run build
+npm ci --include=dev
+npm run typecheck
+NITRO_PRESET=node-server npm run build:render
+npm start
 ```

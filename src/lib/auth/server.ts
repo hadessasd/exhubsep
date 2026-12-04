@@ -34,8 +34,6 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getCookie } from "@tanstack/react-start/server";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { isAdminEmail } from "../admin-lock";
 import { ensureDbReady, getPglite } from "../db";
 import { emailAndPasswordEnabled } from "./email-password";
 import { GROK_PROVIDERS } from "./providers";
@@ -241,40 +239,6 @@ export const auth = betterAuth({
   // local loopback variants, or clients get "Invalid origin".
   trustedOrigins,
 
-  // Built-in rate limiting (memory store, per IP) — always on, stricter on
-  // credential endpoints to slow down password guessing.
-  rateLimit: {
-    enabled: true,
-    window: 60,
-    max: 120,
-    customRules: {
-      "/sign-in/email": { window: 60, max: 10 },
-      "/sign-up/email": { window: 300, max: 5 },
-      "/request-password-reset": { window: 300, max: 5 },
-    },
-  },
-
-  // Admin is identified by email, so nobody may CLAIM the admin email over
-  // HTTP (sign-up / profile email change). The optional server-side bootstrap
-  // in ./ensure-admin calls auth.api directly (no request) and is allowed.
-  hooks: {
-    before: createAuthMiddleware(async (ctx) => {
-      if (!ctx.request) return;
-      const guarded = ["/sign-up/email", "/change-email", "/update-user"];
-      if (!guarded.includes(ctx.path)) return;
-      const body = (ctx.body ?? {}) as { email?: unknown; newEmail?: unknown };
-      const candidate =
-        typeof body.email === "string"
-          ? body.email
-          : typeof body.newEmail === "string"
-            ? body.newEmail
-            : "";
-      if (candidate && isAdminEmail(candidate)) {
-        throw new APIError("FORBIDDEN", { message: "This email address is reserved." });
-      }
-    }),
-  },
-
   // Encrypt broker-issued OAuth tokens at rest, and treat the broker's upstreams
   // as trusted first-party identities. The broker owns identity and X emails are
   // synthetic/unverified, so WITHOUT this a login can fail with
@@ -363,7 +327,7 @@ export function readSessionToken(): string | null {
 // `providers.ts` so the client can import it too.
 export { GROK_PROVIDERS } from "./providers";
 
-// Optional admin bootstrap (only when ADMIN_INITIAL_PASSWORD is set)
+// Seed admin email/password after auth + DB are available
 if (typeof window === "undefined") {
   void import("./ensure-admin").then((m) => m.ensureAdminAccount()).catch(() => {});
 }
