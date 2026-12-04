@@ -25,5 +25,9 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
-      - key: SERIAL_ENCRYPTION_KEY
+      - key: ADMIN_EMAIL
         sync: false
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: ACCESS_CODE_SECRET
+        generateValue: true

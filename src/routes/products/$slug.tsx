@@ -1,153 +1,120 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { Check, ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check, CreditCard, LayoutDashboard, Mail, ShieldCheck } from "lucide-react";
 import { Shell } from "@/components/layout/shell";
-import { CheckoutForm } from "@/components/checkout/checkout-form";
-import { Badge } from "@/components/ui/badge";
-import { getProductBySlug, PRODUCTS } from "@/lib/data/catalog";
-import { formatUsd } from "@/lib/utils";
+import { BuyLink } from "@/components/marketing/pricing-cards";
+import { formatUsd } from "@/lib/core/payments";
+import { getPublicCatalog } from "@/lib/server/fns";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/products/$slug")({
-  loader: ({ params }) => {
-    const product = getProductBySlug(params.slug);
-    if (!product) throw notFound();
-    return { product };
+  loader: async ({ params }) => {
+    const packages = await getPublicCatalog();
+    const pkg = packages.find((p) => p.slug === params.slug);
+    if (!pkg) throw notFound();
+    return { pkg, packages };
   },
-  head: ({ loaderData }) => {
-    const p = loaderData?.product;
-    if (!p) return {};
-    return {
-      meta: [
-        { title: p.seoTitle },
-        { name: "description", content: p.seoDescription },
-        { name: "keywords", content: p.seoKeywords.join(", ") },
-        { property: "og:title", content: p.seoTitle },
-        { property: "og:description", content: p.seoDescription },
-        { property: "og:type", content: "product" },
-      ],
-      scripts: [
-        {
-          type: "application/ld+json",
-          children: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Product",
-            name: p.name,
-            description: p.seoDescription,
-            offers: {
-              "@type": "Offer",
-              price: p.priceUsd,
-              priceCurrency: "USD",
-              availability: "https://schema.org/InStock",
-            },
-            brand: { "@type": "Brand", name: "ExamHub" },
-          }),
-        },
-      ],
-    };
-  },
+  head: ({ loaderData }) => ({
+    meta: loaderData
+      ? [
+          { title: `${loaderData.pkg.name} — ${formatUsd(loaderData.pkg.priceCents)} | ExamHub` },
+          { name: "description", content: loaderData.pkg.description },
+        ]
+      : [{ title: "Package | ExamHub" }],
+  }),
+  notFoundComponent: () => (
+    <Shell>
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">Package not found</h1>
+        <Link to="/pricing" className="mt-4 inline-block text-primary">See all packages →</Link>
+      </div>
+    </Shell>
+  ),
   component: ProductPage,
 });
 
 function ProductPage() {
-  const { product } = Route.useLoaderData();
-  const { isAdmin } = Route.useRouteContext();
-  const related = PRODUCTS.filter(
-    (p) => p.category === product.category && p.id !== product.id,
-  ).slice(0, 3);
-
+  const { pkg, packages } = Route.useLoaderData();
+  const others = packages.filter((p) => p.slug !== pkg.slug);
   return (
-    <Shell isAdmin={isAdmin}>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-        <Link
-          to="/"
-          hash="catalog"
-          className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-fg-muted hover:text-primary"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to catalog
-        </Link>
+    <Shell>
+      <section className="hero-bg">
+        <div className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6">
+          <Link to="/pricing" className="inline-flex items-center gap-1 text-sm font-medium text-fg-muted hover:text-fg">
+            <ArrowLeft className="h-4 w-4" /> All packages
+          </Link>
+          <div className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+            <div>
+              {pkg.highlighted ? (
+                <span className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-fg">Most popular</span>
+              ) : null}
+              <h1 className="mt-4 text-4xl font-extrabold sm:text-5xl">{pkg.name}</h1>
+              <p className="mt-3 text-lg text-fg-muted">{pkg.tagline}</p>
+              <p className="mt-6 max-w-2xl leading-relaxed text-fg">{pkg.description}</p>
 
-        <div className="grid min-w-0 gap-8 lg:grid-cols-5">
-          <div className="min-w-0 space-y-6 lg:col-span-3">
-            <div className="rounded-3xl border border-border bg-surface/90 p-6 shadow-md sm:p-8">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge>
-                  {product.category === "proctoring"
-                    ? "Proctor tool"
-                    : product.category.toUpperCase()}
-                </Badge>
-                {product.badge ? (
-                  <Badge variant="accent">{product.badge}</Badge>
-                ) : null}
-                {product.tier ? (
-                  <Badge variant="outline">{product.tier}</Badge>
-                ) : null}
-              </div>
-              <h1 className="mt-4 font-display text-3xl font-bold text-fg sm:text-4xl">
-                {product.name}
-              </h1>
-              <p className="mt-2 font-display text-3xl font-bold text-primary">
-                {formatUsd(product.priceUsd)}
-              </p>
-              <p className="mt-4 text-base leading-relaxed text-fg-muted">
-                {product.longDescription}
-              </p>
-
-              <h2 className="mt-8 font-display text-lg font-semibold text-fg">
-                What’s included
-              </h2>
-              <ul className="mt-3 space-y-2">
-                {product.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2.5 text-sm text-fg-muted">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+              <h2 className="mt-10 text-xl font-bold">What's included</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {pkg.features.map((f) => (
+                  <li key={f} className="flex gap-3 rounded-xl border border-border bg-surface p-4 text-sm">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-success">
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    </span>
                     {f}
                   </li>
                 ))}
               </ul>
 
-              {product.regions?.length ? (
-                <>
-                  <h2 className="mt-8 font-display text-lg font-semibold text-fg">
-                    Regions covered
-                  </h2>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {product.regions.map((r) => (
-                      <Badge key={r} variant="outline">
-                        {r}
-                      </Badge>
-                    ))}
-                  </div>
-                </>
-              ) : null}
+              <h2 className="mt-10 text-xl font-bold">After you buy</h2>
+              <ol className="mt-4 space-y-3">
+                {[
+                  { icon: CreditCard, t: "Check out securely with Stripe." },
+                  { icon: Mail, t: "Sign in (or create an account) with the same email you used at checkout." },
+                  { icon: LayoutDashboard, t: `Your ${pkg.shortName} materials, setup steps and resources unlock on your dashboard.` },
+                ].map(({ icon: Icon, t }, i) => (
+                  <li key={i} className="flex items-center gap-3 text-sm text-fg">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    {t}
+                  </li>
+                ))}
+              </ol>
             </div>
 
-            {related.length > 0 ? (
-              <div>
-                <h2 className="mb-3 font-display text-lg font-semibold text-fg">
-                  Related
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {related.map((r) => (
-                    <Link
-                      key={r.id}
-                      to="/products/$slug"
-                      params={{ slug: r.slug }}
-                      className="rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium text-fg-muted hover:border-primary/40 hover:text-primary"
-                    >
-                      {r.name}
-                    </Link>
-                  ))}
+            <aside className="lg:sticky lg:top-24 lg:self-start">
+              <div className={cn("rounded-3xl border bg-surface p-7", pkg.highlighted ? "border-primary shadow-[var(--shadow-pop)]" : "border-border shadow-[var(--shadow-card)]")}>
+                <p className="text-sm font-semibold text-fg-muted">{pkg.name}</p>
+                <div className="mt-2 flex items-end gap-1.5">
+                  <span className="font-display text-5xl font-extrabold">{formatUsd(pkg.priceCents)}</span>
+                  <span className="mb-1.5 text-sm text-muted">one-time</span>
                 </div>
+                <p className="mt-2 text-xs text-fg-muted">Best for: {pkg.bestFor}</p>
+                <BuyLink
+                  tier={pkg.tier}
+                  className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-fg transition-colors hover:bg-primary-hover"
+                >
+                  Buy {pkg.shortName} — {formatUsd(pkg.priceCents)}
+                </BuyLink>
+                <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted">
+                  <ShieldCheck className="h-4 w-4" /> Secure checkout by Stripe · 7-day refund
+                </p>
               </div>
-            ) : null}
-          </div>
-
-          <div className="min-w-0 lg:col-span-2">
-            <div className="min-w-0 lg:sticky lg:top-24">
-              <CheckoutForm product={product} />
-            </div>
+              <div className="mt-6 grid gap-3">
+                {others.map((o) => (
+                  <Link
+                    key={o.slug}
+                    to="/products/$slug"
+                    params={{ slug: o.slug }}
+                    className="flex items-center justify-between rounded-2xl border border-border bg-surface px-5 py-4 text-sm hover:border-primary/40"
+                  >
+                    <span className="font-semibold">{o.name}</span>
+                    <span className="text-fg-muted">{formatUsd(o.priceCents)} →</span>
+                  </Link>
+                ))}
+              </div>
+            </aside>
           </div>
         </div>
-      </div>
+      </section>
     </Shell>
   );
 }

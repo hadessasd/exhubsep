@@ -1,52 +1,64 @@
 /**
- * Ensures the locked admin account exists with the known password.
- * Runs once after DB is ready. Safe to call repeatedly.
+ * Optional admin bootstrap — SERVER-ONLY.
+ *
+ * The previous version created the admin with a password hard-coded in the
+ * repository (anyone with the source could sign in as admin). Now:
+ *
+ * - Nothing happens unless ADMIN_INITIAL_PASSWORD (≥ 12 chars) is set.
+ * - If the admin account does not exist it is created with that password.
+ * - If ADMIN_PASSWORD_RESET=1 the existing admin's password is replaced and
+ *   all of its sessions are revoked (use once to recover from a leak, then
+ *   unset the variable).
  */
-import { LOCKED_ADMIN_EMAIL } from "@/lib/admin-lock";
+import { getAdminEmail } from "@/lib/admin-lock";
 import { ensureDbReady, getSql } from "@/lib/db";
-
-const ADMIN_PASSWORD = "montereysasd";
-const ADMIN_NAME = "ExamHub Admin";
 
 let started = false;
 
 export async function ensureAdminAccount(): Promise<void> {
   if (started) return;
   started = true;
+  const password = process.env.ADMIN_INITIAL_PASSWORD?.trim() ?? "";
+  if (!password) return;
+  if (password.length < 12) {
+    console.warn("[examhub] ADMIN_INITIAL_PASSWORD ignored: must be at least 12 characters");
+    return;
+  }
+  const email = getAdminEmail();
   try {
     await ensureDbReady();
     const sql = await getSql();
     const rows = (await sql`
-      SELECT id FROM "user" WHERE lower(email) = ${LOCKED_ADMIN_EMAIL}
-      LIMIT 1
+      SELECT id FROM "user" WHERE lower(email) = ${email} LIMIT 1
     `) as Array<{ id: string }>;
-
-    if (rows[0]?.id) return;
-
-    // Lazy import so client bundles never pull auth server
     const { auth } = await import("./server");
-    const res = await auth.api.signUpEmail({
-      body: {
-        email: LOCKED_ADMIN_EMAIL,
-        password: ADMIN_PASSWORD,
-        name: ADMIN_NAME,
-      },
-    });
-    if (!res) {
-      console.warn("[examhub] admin seed: no response from signUpEmail");
-    } else {
-      console.log("[examhub] admin account seeded:", LOCKED_ADMIN_EMAIL);
+
+    if (!rows[0]?.id) {
+      // Server-side call (no HTTP request) — allowed past the sign-up guard.
+      await auth.api.signUpEmail({ body: { email, password, name: "ExamHub Admin" } });
+      console.log("[examhub] admin account created from ADMIN_INITIAL_PASSWORD");
+      return;
+    }
+    if (process.env.ADMIN_PASSWORD_RESET === "1") {
+      const ctx = await auth.$context;
+      const hash = await ctx.password.hash(password);
+      const accounts = await ctx.internalAdapter.findAccounts(rows[0].id);
+      const cred = accounts.find((a) => a.providerId === "credential");
+      if (cred) await ctx.internalAdapter.updatePassword(rows[0].id, hash);
+      else
+        await ctx.internalAdapter.linkAccount({
+          userId: rows[0].id,
+          providerId: "credential",
+          accountId: rows[0].id,
+          password: hash,
+        });
+      await ctx.internalAdapter.deleteUserSessions(rows[0].id);
+      console.log("[examhub] admin password reset and sessions revoked");
     }
   } catch (err) {
-    // Already exists or race — ignore unique violations
     const msg = err instanceof Error ? err.message : String(err);
     if (!/already|exist|unique|duplicate/i.test(msg)) {
-      console.warn("[examhub] admin seed failed:", msg);
+      console.warn("[examhub] admin bootstrap failed:", msg);
     }
   }
-}
-
-// Kick on server import
-if (typeof window === "undefined") {
-  void ensureAdminAccount();
 }

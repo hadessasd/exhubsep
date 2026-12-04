@@ -12,45 +12,25 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ActivateRouteImport } from './routes/activate'
 import { Route as AdminRouteImport } from './routes/admin'
-import { Route as InternshipsRouteImport } from './routes/internships'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OrdersRouteImport } from './routes/orders'
-import { Route as ResearchRouteImport } from './routes/research'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as VerifyRouteImport } from './routes/verify'
-import { Route as ApiShowcaseVideosRouteImport } from './routes/api/showcase-videos'
-import { Route as BlogIndexRouteImport } from './routes/blog/index'
-import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
-import { Route as CategoryCatRouteImport } from './routes/category/$cat'
 import { Route as ProductsSlugRouteImport } from './routes/products/$slug'
-import { Route as ProgressTokenRouteImport } from './routes/progress.$token'
-import { Route as ApiActivateSessionRouteImport } from './routes/api/activate/session'
-import { Route as ApiAdminDeliveryRouteImport } from './routes/api/admin/delivery'
-import { Route as ApiAdminPaymentLinksRouteImport } from './routes/api/admin/payment-links'
-import { Route as ApiAdminPreviewActivateRouteImport } from './routes/api/admin/preview-activate'
-import { Route as ApiAdminProjectsRouteImport } from './routes/api/admin/projects'
-import { Route as ApiAdminShowcaseVideosRouteImport } from './routes/api/admin/showcase-videos'
-import { Route as ApiAdminSimulateRouteImport } from './routes/api/admin/simulate'
+import { Route as ApiAccessCodesRedeemRouteImport } from './routes/api/access-codes/redeem'
+import { Route as ApiAdminAccessCodesRouteImport } from './routes/api/admin/access-codes'
+import { Route as ApiAdminAccessCodesDotjsonRouteImport } from './routes/api/admin/access-codes[.]json'
+import { Route as ApiAdminDeliveryFileRouteImport } from './routes/api/admin/delivery-file'
+import { Route as ApiAdminPackagesRouteImport } from './routes/api/admin/packages'
+import { Route as ApiAdminShowcaseVideoRouteImport } from './routes/api/admin/showcase-video'
 import { Route as ApiAuthIndexRouteImport } from './routes/api/auth/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as ApiPaymentLinksSlugRouteImport } from './routes/api/payment-links/$slug'
-import { Route as ApiProgressTokenRouteImport } from './routes/api/progress/$token'
-import { Route as ApiRerouteOpenrouterRouteImport } from './routes/api/reroute/openrouter'
+import { Route as ApiCheckoutTierRouteImport } from './routes/api/checkout/$tier'
+import { Route as ApiShowcaseVideoFileRouteImport } from './routes/api/showcase-video.file'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
-import { Route as ApiWhitelistActivateRouteImport } from './routes/api/whitelist/activate'
-import { Route as ApiWhitelistRequestRouteImport } from './routes/api/whitelist/request'
-import { Route as ApiWhitelistVerifyRouteImport } from './routes/api/whitelist/verify'
-import { Route as ApiAdminRerouteLogsRouteImport } from './routes/api/admin/reroute/logs'
-import { Route as ApiAdminWhitelistAuthKeysRouteImport } from './routes/api/admin/whitelist/auth-keys'
-import { Route as ApiAdminWhitelistExportRouteImport } from './routes/api/admin/whitelist/export'
-import { Route as ApiAdminWhitelistImportRouteImport } from './routes/api/admin/whitelist/import'
-import { Route as ApiAdminWhitelistJsonRouteImport } from './routes/api/admin/whitelist/json'
-import { Route as ApiAdminWhitelistMachinesRouteImport } from './routes/api/admin/whitelist/machines'
+import { Route as ApiAdminAccessCodesRevokeRouteImport } from './routes/api/admin/access-codes.revoke'
 import { Route as ApiDeliveryFileIdRouteImport } from './routes/api/delivery/file.$id'
-import { Route as ApiShowcaseVideosFileCategoryRouteImport } from './routes/api/showcase-videos/file.$category'
-import { Route as ApiAdminWhitelistMachinesIdRouteImport } from './routes/api/admin/whitelist/machines.$id'
-import { Route as ApiAdminWhitelistMachinesIdRegenerateTokenRouteImport } from './routes/api/admin/whitelist/machines.$id.regenerate-token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -67,11 +47,6 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InternshipsRoute = InternshipsRouteImport.update({
-  id: '/internships',
-  path: '/internships',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -82,9 +57,9 @@ const OrdersRoute = OrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResearchRoute = ResearchRouteImport.update({
-  id: '/research',
-  path: '/research',
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -97,74 +72,40 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VerifyRoute = VerifyRouteImport.update({
-  id: '/verify',
-  path: '/verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiShowcaseVideosRoute = ApiShowcaseVideosRouteImport.update({
-  id: '/api/showcase-videos',
-  path: '/api/showcase-videos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogIndexRoute = BlogIndexRouteImport.update({
-  id: '/blog/',
-  path: '/blog/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/blog/$slug',
-  path: '/blog/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CategoryCatRoute = CategoryCatRouteImport.update({
-  id: '/category/$cat',
-  path: '/category/$cat',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ProductsSlugRoute = ProductsSlugRouteImport.update({
   id: '/products/$slug',
   path: '/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProgressTokenRoute = ProgressTokenRouteImport.update({
-  id: '/progress/$token',
-  path: '/progress/$token',
+const ApiAccessCodesRedeemRoute = ApiAccessCodesRedeemRouteImport.update({
+  id: '/api/access-codes/redeem',
+  path: '/api/access-codes/redeem',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiActivateSessionRoute = ApiActivateSessionRouteImport.update({
-  id: '/api/activate/session',
-  path: '/api/activate/session',
+const ApiAdminAccessCodesRoute = ApiAdminAccessCodesRouteImport.update({
+  id: '/api/admin/access-codes',
+  path: '/api/admin/access-codes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAdminDeliveryRoute = ApiAdminDeliveryRouteImport.update({
-  id: '/api/admin/delivery',
-  path: '/api/admin/delivery',
+const ApiAdminAccessCodesDotjsonRoute =
+  ApiAdminAccessCodesDotjsonRouteImport.update({
+    id: '/api/admin/access-codes.json',
+    path: '/api/admin/access-codes.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAdminDeliveryFileRoute = ApiAdminDeliveryFileRouteImport.update({
+  id: '/api/admin/delivery-file',
+  path: '/api/admin/delivery-file',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAdminPaymentLinksRoute = ApiAdminPaymentLinksRouteImport.update({
-  id: '/api/admin/payment-links',
-  path: '/api/admin/payment-links',
+const ApiAdminPackagesRoute = ApiAdminPackagesRouteImport.update({
+  id: '/api/admin/packages',
+  path: '/api/admin/packages',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAdminPreviewActivateRoute = ApiAdminPreviewActivateRouteImport.update({
-  id: '/api/admin/preview-activate',
-  path: '/api/admin/preview-activate',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminProjectsRoute = ApiAdminProjectsRouteImport.update({
-  id: '/api/admin/projects',
-  path: '/api/admin/projects',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminShowcaseVideosRoute = ApiAdminShowcaseVideosRouteImport.update({
-  id: '/api/admin/showcase-videos',
-  path: '/api/admin/showcase-videos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminSimulateRoute = ApiAdminSimulateRouteImport.update({
-  id: '/api/admin/simulate',
-  path: '/api/admin/simulate',
+const ApiAdminShowcaseVideoRoute = ApiAdminShowcaseVideoRouteImport.update({
+  id: '/api/admin/showcase-video',
+  path: '/api/admin/showcase-video',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthIndexRoute = ApiAuthIndexRouteImport.update({
@@ -177,19 +118,14 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPaymentLinksSlugRoute = ApiPaymentLinksSlugRouteImport.update({
-  id: '/api/payment-links/$slug',
-  path: '/api/payment-links/$slug',
+const ApiCheckoutTierRoute = ApiCheckoutTierRouteImport.update({
+  id: '/api/checkout/$tier',
+  path: '/api/checkout/$tier',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiProgressTokenRoute = ApiProgressTokenRouteImport.update({
-  id: '/api/progress/$token',
-  path: '/api/progress/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiRerouteOpenrouterRoute = ApiRerouteOpenrouterRouteImport.update({
-  id: '/api/reroute/openrouter',
-  path: '/api/reroute/openrouter',
+const ApiShowcaseVideoFileRoute = ApiShowcaseVideoFileRouteImport.update({
+  id: '/api/showcase-video/file',
+  path: '/api/showcase-video/file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
@@ -197,209 +133,90 @@ const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   path: '/api/stripe/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiWhitelistActivateRoute = ApiWhitelistActivateRouteImport.update({
-  id: '/api/whitelist/activate',
-  path: '/api/whitelist/activate',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWhitelistRequestRoute = ApiWhitelistRequestRouteImport.update({
-  id: '/api/whitelist/request',
-  path: '/api/whitelist/request',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiWhitelistVerifyRoute = ApiWhitelistVerifyRouteImport.update({
-  id: '/api/whitelist/verify',
-  path: '/api/whitelist/verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminRerouteLogsRoute = ApiAdminRerouteLogsRouteImport.update({
-  id: '/api/admin/reroute/logs',
-  path: '/api/admin/reroute/logs',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminWhitelistAuthKeysRoute =
-  ApiAdminWhitelistAuthKeysRouteImport.update({
-    id: '/api/admin/whitelist/auth-keys',
-    path: '/api/admin/whitelist/auth-keys',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiAdminWhitelistExportRoute = ApiAdminWhitelistExportRouteImport.update({
-  id: '/api/admin/whitelist/export',
-  path: '/api/admin/whitelist/export',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminWhitelistImportRoute = ApiAdminWhitelistImportRouteImport.update({
-  id: '/api/admin/whitelist/import',
-  path: '/api/admin/whitelist/import',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminWhitelistJsonRoute = ApiAdminWhitelistJsonRouteImport.update({
-  id: '/api/admin/whitelist/json',
-  path: '/api/admin/whitelist/json',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAdminWhitelistMachinesRoute =
-  ApiAdminWhitelistMachinesRouteImport.update({
-    id: '/api/admin/whitelist/machines',
-    path: '/api/admin/whitelist/machines',
-    getParentRoute: () => rootRouteImport,
+const ApiAdminAccessCodesRevokeRoute =
+  ApiAdminAccessCodesRevokeRouteImport.update({
+    id: '/revoke',
+    path: '/revoke',
+    getParentRoute: () => ApiAdminAccessCodesRoute,
   } as any)
 const ApiDeliveryFileIdRoute = ApiDeliveryFileIdRouteImport.update({
   id: '/api/delivery/file/$id',
   path: '/api/delivery/file/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiShowcaseVideosFileCategoryRoute =
-  ApiShowcaseVideosFileCategoryRouteImport.update({
-    id: '/file/$category',
-    path: '/file/$category',
-    getParentRoute: () => ApiShowcaseVideosRoute,
-  } as any)
-const ApiAdminWhitelistMachinesIdRoute =
-  ApiAdminWhitelistMachinesIdRouteImport.update({
-    id: '/$id',
-    path: '/$id',
-    getParentRoute: () => ApiAdminWhitelistMachinesRoute,
-  } as any)
-const ApiAdminWhitelistMachinesIdRegenerateTokenRoute =
-  ApiAdminWhitelistMachinesIdRegenerateTokenRouteImport.update({
-    id: '/regenerate-token',
-    path: '/regenerate-token',
-    getParentRoute: () => ApiAdminWhitelistMachinesIdRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/activate': typeof ActivateRoute
   '/admin': typeof AdminRoute
-  '/internships': typeof InternshipsRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
-  '/research': typeof ResearchRoute
+  '/pricing': typeof PricingRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/verify': typeof VerifyRoute
-  '/api/showcase-videos': typeof ApiShowcaseVideosRouteWithChildren
-  '/blog/$slug': typeof BlogSlugRoute
-  '/category/$cat': typeof CategoryCatRoute
   '/products/$slug': typeof ProductsSlugRoute
-  '/progress/$token': typeof ProgressTokenRoute
-  '/blog/': typeof BlogIndexRoute
-  '/api/activate/session': typeof ApiActivateSessionRoute
-  '/api/admin/delivery': typeof ApiAdminDeliveryRoute
-  '/api/admin/payment-links': typeof ApiAdminPaymentLinksRoute
-  '/api/admin/preview-activate': typeof ApiAdminPreviewActivateRoute
-  '/api/admin/projects': typeof ApiAdminProjectsRoute
-  '/api/admin/showcase-videos': typeof ApiAdminShowcaseVideosRoute
-  '/api/admin/simulate': typeof ApiAdminSimulateRoute
+  '/api/access-codes/redeem': typeof ApiAccessCodesRedeemRoute
+  '/api/admin/access-codes': typeof ApiAdminAccessCodesRouteWithChildren
+  '/api/admin/access-codes.json': typeof ApiAdminAccessCodesDotjsonRoute
+  '/api/admin/delivery-file': typeof ApiAdminDeliveryFileRoute
+  '/api/admin/packages': typeof ApiAdminPackagesRoute
+  '/api/admin/showcase-video': typeof ApiAdminShowcaseVideoRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/payment-links/$slug': typeof ApiPaymentLinksSlugRoute
-  '/api/progress/$token': typeof ApiProgressTokenRoute
-  '/api/reroute/openrouter': typeof ApiRerouteOpenrouterRoute
+  '/api/checkout/$tier': typeof ApiCheckoutTierRoute
+  '/api/showcase-video/file': typeof ApiShowcaseVideoFileRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
-  '/api/whitelist/activate': typeof ApiWhitelistActivateRoute
-  '/api/whitelist/request': typeof ApiWhitelistRequestRoute
-  '/api/whitelist/verify': typeof ApiWhitelistVerifyRoute
   '/api/auth/': typeof ApiAuthIndexRoute
-  '/api/admin/reroute/logs': typeof ApiAdminRerouteLogsRoute
-  '/api/admin/whitelist/auth-keys': typeof ApiAdminWhitelistAuthKeysRoute
-  '/api/admin/whitelist/export': typeof ApiAdminWhitelistExportRoute
-  '/api/admin/whitelist/import': typeof ApiAdminWhitelistImportRoute
-  '/api/admin/whitelist/json': typeof ApiAdminWhitelistJsonRoute
-  '/api/admin/whitelist/machines': typeof ApiAdminWhitelistMachinesRouteWithChildren
+  '/api/admin/access-codes/revoke': typeof ApiAdminAccessCodesRevokeRoute
   '/api/delivery/file/$id': typeof ApiDeliveryFileIdRoute
-  '/api/showcase-videos/file/$category': typeof ApiShowcaseVideosFileCategoryRoute
-  '/api/admin/whitelist/machines/$id': typeof ApiAdminWhitelistMachinesIdRouteWithChildren
-  '/api/admin/whitelist/machines/$id/regenerate-token': typeof ApiAdminWhitelistMachinesIdRegenerateTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/activate': typeof ActivateRoute
   '/admin': typeof AdminRoute
-  '/internships': typeof InternshipsRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
-  '/research': typeof ResearchRoute
+  '/pricing': typeof PricingRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/verify': typeof VerifyRoute
-  '/api/showcase-videos': typeof ApiShowcaseVideosRouteWithChildren
-  '/blog/$slug': typeof BlogSlugRoute
-  '/category/$cat': typeof CategoryCatRoute
   '/products/$slug': typeof ProductsSlugRoute
-  '/progress/$token': typeof ProgressTokenRoute
-  '/blog': typeof BlogIndexRoute
-  '/api/activate/session': typeof ApiActivateSessionRoute
-  '/api/admin/delivery': typeof ApiAdminDeliveryRoute
-  '/api/admin/payment-links': typeof ApiAdminPaymentLinksRoute
-  '/api/admin/preview-activate': typeof ApiAdminPreviewActivateRoute
-  '/api/admin/projects': typeof ApiAdminProjectsRoute
-  '/api/admin/showcase-videos': typeof ApiAdminShowcaseVideosRoute
-  '/api/admin/simulate': typeof ApiAdminSimulateRoute
+  '/api/access-codes/redeem': typeof ApiAccessCodesRedeemRoute
+  '/api/admin/access-codes': typeof ApiAdminAccessCodesRouteWithChildren
+  '/api/admin/access-codes.json': typeof ApiAdminAccessCodesDotjsonRoute
+  '/api/admin/delivery-file': typeof ApiAdminDeliveryFileRoute
+  '/api/admin/packages': typeof ApiAdminPackagesRoute
+  '/api/admin/showcase-video': typeof ApiAdminShowcaseVideoRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/payment-links/$slug': typeof ApiPaymentLinksSlugRoute
-  '/api/progress/$token': typeof ApiProgressTokenRoute
-  '/api/reroute/openrouter': typeof ApiRerouteOpenrouterRoute
+  '/api/checkout/$tier': typeof ApiCheckoutTierRoute
+  '/api/showcase-video/file': typeof ApiShowcaseVideoFileRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
-  '/api/whitelist/activate': typeof ApiWhitelistActivateRoute
-  '/api/whitelist/request': typeof ApiWhitelistRequestRoute
-  '/api/whitelist/verify': typeof ApiWhitelistVerifyRoute
   '/api/auth': typeof ApiAuthIndexRoute
-  '/api/admin/reroute/logs': typeof ApiAdminRerouteLogsRoute
-  '/api/admin/whitelist/auth-keys': typeof ApiAdminWhitelistAuthKeysRoute
-  '/api/admin/whitelist/export': typeof ApiAdminWhitelistExportRoute
-  '/api/admin/whitelist/import': typeof ApiAdminWhitelistImportRoute
-  '/api/admin/whitelist/json': typeof ApiAdminWhitelistJsonRoute
-  '/api/admin/whitelist/machines': typeof ApiAdminWhitelistMachinesRouteWithChildren
+  '/api/admin/access-codes/revoke': typeof ApiAdminAccessCodesRevokeRoute
   '/api/delivery/file/$id': typeof ApiDeliveryFileIdRoute
-  '/api/showcase-videos/file/$category': typeof ApiShowcaseVideosFileCategoryRoute
-  '/api/admin/whitelist/machines/$id': typeof ApiAdminWhitelistMachinesIdRouteWithChildren
-  '/api/admin/whitelist/machines/$id/regenerate-token': typeof ApiAdminWhitelistMachinesIdRegenerateTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/activate': typeof ActivateRoute
   '/admin': typeof AdminRoute
-  '/internships': typeof InternshipsRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
-  '/research': typeof ResearchRoute
+  '/pricing': typeof PricingRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/verify': typeof VerifyRoute
-  '/api/showcase-videos': typeof ApiShowcaseVideosRouteWithChildren
-  '/blog/$slug': typeof BlogSlugRoute
-  '/category/$cat': typeof CategoryCatRoute
   '/products/$slug': typeof ProductsSlugRoute
-  '/progress/$token': typeof ProgressTokenRoute
-  '/blog/': typeof BlogIndexRoute
-  '/api/activate/session': typeof ApiActivateSessionRoute
-  '/api/admin/delivery': typeof ApiAdminDeliveryRoute
-  '/api/admin/payment-links': typeof ApiAdminPaymentLinksRoute
-  '/api/admin/preview-activate': typeof ApiAdminPreviewActivateRoute
-  '/api/admin/projects': typeof ApiAdminProjectsRoute
-  '/api/admin/showcase-videos': typeof ApiAdminShowcaseVideosRoute
-  '/api/admin/simulate': typeof ApiAdminSimulateRoute
+  '/api/access-codes/redeem': typeof ApiAccessCodesRedeemRoute
+  '/api/admin/access-codes': typeof ApiAdminAccessCodesRouteWithChildren
+  '/api/admin/access-codes.json': typeof ApiAdminAccessCodesDotjsonRoute
+  '/api/admin/delivery-file': typeof ApiAdminDeliveryFileRoute
+  '/api/admin/packages': typeof ApiAdminPackagesRoute
+  '/api/admin/showcase-video': typeof ApiAdminShowcaseVideoRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/payment-links/$slug': typeof ApiPaymentLinksSlugRoute
-  '/api/progress/$token': typeof ApiProgressTokenRoute
-  '/api/reroute/openrouter': typeof ApiRerouteOpenrouterRoute
+  '/api/checkout/$tier': typeof ApiCheckoutTierRoute
+  '/api/showcase-video/file': typeof ApiShowcaseVideoFileRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
-  '/api/whitelist/activate': typeof ApiWhitelistActivateRoute
-  '/api/whitelist/request': typeof ApiWhitelistRequestRoute
-  '/api/whitelist/verify': typeof ApiWhitelistVerifyRoute
   '/api/auth/': typeof ApiAuthIndexRoute
-  '/api/admin/reroute/logs': typeof ApiAdminRerouteLogsRoute
-  '/api/admin/whitelist/auth-keys': typeof ApiAdminWhitelistAuthKeysRoute
-  '/api/admin/whitelist/export': typeof ApiAdminWhitelistExportRoute
-  '/api/admin/whitelist/import': typeof ApiAdminWhitelistImportRoute
-  '/api/admin/whitelist/json': typeof ApiAdminWhitelistJsonRoute
-  '/api/admin/whitelist/machines': typeof ApiAdminWhitelistMachinesRouteWithChildren
+  '/api/admin/access-codes/revoke': typeof ApiAdminAccessCodesRevokeRoute
   '/api/delivery/file/$id': typeof ApiDeliveryFileIdRoute
-  '/api/showcase-videos/file/$category': typeof ApiShowcaseVideosFileCategoryRoute
-  '/api/admin/whitelist/machines/$id': typeof ApiAdminWhitelistMachinesIdRouteWithChildren
-  '/api/admin/whitelist/machines/$id/regenerate-token': typeof ApiAdminWhitelistMachinesIdRegenerateTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -407,174 +224,96 @@ export interface FileRouteTypes {
     | '/'
     | '/activate'
     | '/admin'
-    | '/internships'
     | '/login'
     | '/orders'
-    | '/research'
+    | '/pricing'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/verify'
-    | '/api/showcase-videos'
-    | '/blog/$slug'
-    | '/category/$cat'
     | '/products/$slug'
-    | '/progress/$token'
-    | '/blog/'
-    | '/api/activate/session'
-    | '/api/admin/delivery'
-    | '/api/admin/payment-links'
-    | '/api/admin/preview-activate'
-    | '/api/admin/projects'
-    | '/api/admin/showcase-videos'
-    | '/api/admin/simulate'
+    | '/api/access-codes/redeem'
+    | '/api/admin/access-codes'
+    | '/api/admin/access-codes.json'
+    | '/api/admin/delivery-file'
+    | '/api/admin/packages'
+    | '/api/admin/showcase-video'
     | '/api/auth/$'
-    | '/api/payment-links/$slug'
-    | '/api/progress/$token'
-    | '/api/reroute/openrouter'
+    | '/api/checkout/$tier'
+    | '/api/showcase-video/file'
     | '/api/stripe/webhook'
-    | '/api/whitelist/activate'
-    | '/api/whitelist/request'
-    | '/api/whitelist/verify'
     | '/api/auth/'
-    | '/api/admin/reroute/logs'
-    | '/api/admin/whitelist/auth-keys'
-    | '/api/admin/whitelist/export'
-    | '/api/admin/whitelist/import'
-    | '/api/admin/whitelist/json'
-    | '/api/admin/whitelist/machines'
+    | '/api/admin/access-codes/revoke'
     | '/api/delivery/file/$id'
-    | '/api/showcase-videos/file/$category'
-    | '/api/admin/whitelist/machines/$id'
-    | '/api/admin/whitelist/machines/$id/regenerate-token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/activate'
     | '/admin'
-    | '/internships'
     | '/login'
     | '/orders'
-    | '/research'
+    | '/pricing'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/verify'
-    | '/api/showcase-videos'
-    | '/blog/$slug'
-    | '/category/$cat'
     | '/products/$slug'
-    | '/progress/$token'
-    | '/blog'
-    | '/api/activate/session'
-    | '/api/admin/delivery'
-    | '/api/admin/payment-links'
-    | '/api/admin/preview-activate'
-    | '/api/admin/projects'
-    | '/api/admin/showcase-videos'
-    | '/api/admin/simulate'
+    | '/api/access-codes/redeem'
+    | '/api/admin/access-codes'
+    | '/api/admin/access-codes.json'
+    | '/api/admin/delivery-file'
+    | '/api/admin/packages'
+    | '/api/admin/showcase-video'
     | '/api/auth/$'
-    | '/api/payment-links/$slug'
-    | '/api/progress/$token'
-    | '/api/reroute/openrouter'
+    | '/api/checkout/$tier'
+    | '/api/showcase-video/file'
     | '/api/stripe/webhook'
-    | '/api/whitelist/activate'
-    | '/api/whitelist/request'
-    | '/api/whitelist/verify'
     | '/api/auth'
-    | '/api/admin/reroute/logs'
-    | '/api/admin/whitelist/auth-keys'
-    | '/api/admin/whitelist/export'
-    | '/api/admin/whitelist/import'
-    | '/api/admin/whitelist/json'
-    | '/api/admin/whitelist/machines'
+    | '/api/admin/access-codes/revoke'
     | '/api/delivery/file/$id'
-    | '/api/showcase-videos/file/$category'
-    | '/api/admin/whitelist/machines/$id'
-    | '/api/admin/whitelist/machines/$id/regenerate-token'
   id:
     | '__root__'
     | '/'
     | '/activate'
     | '/admin'
-    | '/internships'
     | '/login'
     | '/orders'
-    | '/research'
+    | '/pricing'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/verify'
-    | '/api/showcase-videos'
-    | '/blog/$slug'
-    | '/category/$cat'
     | '/products/$slug'
-    | '/progress/$token'
-    | '/blog/'
-    | '/api/activate/session'
-    | '/api/admin/delivery'
-    | '/api/admin/payment-links'
-    | '/api/admin/preview-activate'
-    | '/api/admin/projects'
-    | '/api/admin/showcase-videos'
-    | '/api/admin/simulate'
+    | '/api/access-codes/redeem'
+    | '/api/admin/access-codes'
+    | '/api/admin/access-codes.json'
+    | '/api/admin/delivery-file'
+    | '/api/admin/packages'
+    | '/api/admin/showcase-video'
     | '/api/auth/$'
-    | '/api/payment-links/$slug'
-    | '/api/progress/$token'
-    | '/api/reroute/openrouter'
+    | '/api/checkout/$tier'
+    | '/api/showcase-video/file'
     | '/api/stripe/webhook'
-    | '/api/whitelist/activate'
-    | '/api/whitelist/request'
-    | '/api/whitelist/verify'
     | '/api/auth/'
-    | '/api/admin/reroute/logs'
-    | '/api/admin/whitelist/auth-keys'
-    | '/api/admin/whitelist/export'
-    | '/api/admin/whitelist/import'
-    | '/api/admin/whitelist/json'
-    | '/api/admin/whitelist/machines'
+    | '/api/admin/access-codes/revoke'
     | '/api/delivery/file/$id'
-    | '/api/showcase-videos/file/$category'
-    | '/api/admin/whitelist/machines/$id'
-    | '/api/admin/whitelist/machines/$id/regenerate-token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ActivateRoute: typeof ActivateRoute
   AdminRoute: typeof AdminRoute
-  InternshipsRoute: typeof InternshipsRoute
   LoginRoute: typeof LoginRoute
   OrdersRoute: typeof OrdersRoute
-  ResearchRoute: typeof ResearchRoute
+  PricingRoute: typeof PricingRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  VerifyRoute: typeof VerifyRoute
-  ApiShowcaseVideosRoute: typeof ApiShowcaseVideosRouteWithChildren
-  BlogSlugRoute: typeof BlogSlugRoute
-  CategoryCatRoute: typeof CategoryCatRoute
   ProductsSlugRoute: typeof ProductsSlugRoute
-  ProgressTokenRoute: typeof ProgressTokenRoute
-  BlogIndexRoute: typeof BlogIndexRoute
-  ApiActivateSessionRoute: typeof ApiActivateSessionRoute
-  ApiAdminDeliveryRoute: typeof ApiAdminDeliveryRoute
-  ApiAdminPaymentLinksRoute: typeof ApiAdminPaymentLinksRoute
-  ApiAdminPreviewActivateRoute: typeof ApiAdminPreviewActivateRoute
-  ApiAdminProjectsRoute: typeof ApiAdminProjectsRoute
-  ApiAdminShowcaseVideosRoute: typeof ApiAdminShowcaseVideosRoute
-  ApiAdminSimulateRoute: typeof ApiAdminSimulateRoute
+  ApiAccessCodesRedeemRoute: typeof ApiAccessCodesRedeemRoute
+  ApiAdminAccessCodesRoute: typeof ApiAdminAccessCodesRouteWithChildren
+  ApiAdminAccessCodesDotjsonRoute: typeof ApiAdminAccessCodesDotjsonRoute
+  ApiAdminDeliveryFileRoute: typeof ApiAdminDeliveryFileRoute
+  ApiAdminPackagesRoute: typeof ApiAdminPackagesRoute
+  ApiAdminShowcaseVideoRoute: typeof ApiAdminShowcaseVideoRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  ApiPaymentLinksSlugRoute: typeof ApiPaymentLinksSlugRoute
-  ApiProgressTokenRoute: typeof ApiProgressTokenRoute
-  ApiRerouteOpenrouterRoute: typeof ApiRerouteOpenrouterRoute
+  ApiCheckoutTierRoute: typeof ApiCheckoutTierRoute
+  ApiShowcaseVideoFileRoute: typeof ApiShowcaseVideoFileRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
-  ApiWhitelistActivateRoute: typeof ApiWhitelistActivateRoute
-  ApiWhitelistRequestRoute: typeof ApiWhitelistRequestRoute
-  ApiWhitelistVerifyRoute: typeof ApiWhitelistVerifyRoute
   ApiAuthIndexRoute: typeof ApiAuthIndexRoute
-  ApiAdminRerouteLogsRoute: typeof ApiAdminRerouteLogsRoute
-  ApiAdminWhitelistAuthKeysRoute: typeof ApiAdminWhitelistAuthKeysRoute
-  ApiAdminWhitelistExportRoute: typeof ApiAdminWhitelistExportRoute
-  ApiAdminWhitelistImportRoute: typeof ApiAdminWhitelistImportRoute
-  ApiAdminWhitelistJsonRoute: typeof ApiAdminWhitelistJsonRoute
-  ApiAdminWhitelistMachinesRoute: typeof ApiAdminWhitelistMachinesRouteWithChildren
   ApiDeliveryFileIdRoute: typeof ApiDeliveryFileIdRoute
 }
 
@@ -601,13 +340,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/internships': {
-      id: '/internships'
-      path: '/internships'
-      fullPath: '/internships'
-      preLoaderRoute: typeof InternshipsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -622,11 +354,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/research': {
-      id: '/research'
-      path: '/research'
-      fullPath: '/research'
-      preLoaderRoute: typeof ResearchRouteImport
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -643,41 +375,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/verify': {
-      id: '/verify'
-      path: '/verify'
-      fullPath: '/verify'
-      preLoaderRoute: typeof VerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/showcase-videos': {
-      id: '/api/showcase-videos'
-      path: '/api/showcase-videos'
-      fullPath: '/api/showcase-videos'
-      preLoaderRoute: typeof ApiShowcaseVideosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/': {
-      id: '/blog/'
-      path: '/blog'
-      fullPath: '/blog/'
-      preLoaderRoute: typeof BlogIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/$slug': {
-      id: '/blog/$slug'
-      path: '/blog/$slug'
-      fullPath: '/blog/$slug'
-      preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/category/$cat': {
-      id: '/category/$cat'
-      path: '/category/$cat'
-      fullPath: '/category/$cat'
-      preLoaderRoute: typeof CategoryCatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/products/$slug': {
       id: '/products/$slug'
       path: '/products/$slug'
@@ -685,60 +382,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/progress/$token': {
-      id: '/progress/$token'
-      path: '/progress/$token'
-      fullPath: '/progress/$token'
-      preLoaderRoute: typeof ProgressTokenRouteImport
+    '/api/access-codes/redeem': {
+      id: '/api/access-codes/redeem'
+      path: '/api/access-codes/redeem'
+      fullPath: '/api/access-codes/redeem'
+      preLoaderRoute: typeof ApiAccessCodesRedeemRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/activate/session': {
-      id: '/api/activate/session'
-      path: '/api/activate/session'
-      fullPath: '/api/activate/session'
-      preLoaderRoute: typeof ApiActivateSessionRouteImport
+    '/api/admin/access-codes': {
+      id: '/api/admin/access-codes'
+      path: '/api/admin/access-codes'
+      fullPath: '/api/admin/access-codes'
+      preLoaderRoute: typeof ApiAdminAccessCodesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/admin/delivery': {
-      id: '/api/admin/delivery'
-      path: '/api/admin/delivery'
-      fullPath: '/api/admin/delivery'
-      preLoaderRoute: typeof ApiAdminDeliveryRouteImport
+    '/api/admin/access-codes.json': {
+      id: '/api/admin/access-codes.json'
+      path: '/api/admin/access-codes.json'
+      fullPath: '/api/admin/access-codes.json'
+      preLoaderRoute: typeof ApiAdminAccessCodesDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/admin/payment-links': {
-      id: '/api/admin/payment-links'
-      path: '/api/admin/payment-links'
-      fullPath: '/api/admin/payment-links'
-      preLoaderRoute: typeof ApiAdminPaymentLinksRouteImport
+    '/api/admin/delivery-file': {
+      id: '/api/admin/delivery-file'
+      path: '/api/admin/delivery-file'
+      fullPath: '/api/admin/delivery-file'
+      preLoaderRoute: typeof ApiAdminDeliveryFileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/admin/preview-activate': {
-      id: '/api/admin/preview-activate'
-      path: '/api/admin/preview-activate'
-      fullPath: '/api/admin/preview-activate'
-      preLoaderRoute: typeof ApiAdminPreviewActivateRouteImport
+    '/api/admin/packages': {
+      id: '/api/admin/packages'
+      path: '/api/admin/packages'
+      fullPath: '/api/admin/packages'
+      preLoaderRoute: typeof ApiAdminPackagesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/admin/projects': {
-      id: '/api/admin/projects'
-      path: '/api/admin/projects'
-      fullPath: '/api/admin/projects'
-      preLoaderRoute: typeof ApiAdminProjectsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/showcase-videos': {
-      id: '/api/admin/showcase-videos'
-      path: '/api/admin/showcase-videos'
-      fullPath: '/api/admin/showcase-videos'
-      preLoaderRoute: typeof ApiAdminShowcaseVideosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/simulate': {
-      id: '/api/admin/simulate'
-      path: '/api/admin/simulate'
-      fullPath: '/api/admin/simulate'
-      preLoaderRoute: typeof ApiAdminSimulateRouteImport
+    '/api/admin/showcase-video': {
+      id: '/api/admin/showcase-video'
+      path: '/api/admin/showcase-video'
+      fullPath: '/api/admin/showcase-video'
+      preLoaderRoute: typeof ApiAdminShowcaseVideoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/': {
@@ -755,25 +438,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/payment-links/$slug': {
-      id: '/api/payment-links/$slug'
-      path: '/api/payment-links/$slug'
-      fullPath: '/api/payment-links/$slug'
-      preLoaderRoute: typeof ApiPaymentLinksSlugRouteImport
+    '/api/checkout/$tier': {
+      id: '/api/checkout/$tier'
+      path: '/api/checkout/$tier'
+      fullPath: '/api/checkout/$tier'
+      preLoaderRoute: typeof ApiCheckoutTierRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/progress/$token': {
-      id: '/api/progress/$token'
-      path: '/api/progress/$token'
-      fullPath: '/api/progress/$token'
-      preLoaderRoute: typeof ApiProgressTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/reroute/openrouter': {
-      id: '/api/reroute/openrouter'
-      path: '/api/reroute/openrouter'
-      fullPath: '/api/reroute/openrouter'
-      preLoaderRoute: typeof ApiRerouteOpenrouterRouteImport
+    '/api/showcase-video/file': {
+      id: '/api/showcase-video/file'
+      path: '/api/showcase-video/file'
+      fullPath: '/api/showcase-video/file'
+      preLoaderRoute: typeof ApiShowcaseVideoFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/stripe/webhook': {
@@ -783,68 +459,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/whitelist/activate': {
-      id: '/api/whitelist/activate'
-      path: '/api/whitelist/activate'
-      fullPath: '/api/whitelist/activate'
-      preLoaderRoute: typeof ApiWhitelistActivateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/whitelist/request': {
-      id: '/api/whitelist/request'
-      path: '/api/whitelist/request'
-      fullPath: '/api/whitelist/request'
-      preLoaderRoute: typeof ApiWhitelistRequestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/whitelist/verify': {
-      id: '/api/whitelist/verify'
-      path: '/api/whitelist/verify'
-      fullPath: '/api/whitelist/verify'
-      preLoaderRoute: typeof ApiWhitelistVerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/reroute/logs': {
-      id: '/api/admin/reroute/logs'
-      path: '/api/admin/reroute/logs'
-      fullPath: '/api/admin/reroute/logs'
-      preLoaderRoute: typeof ApiAdminRerouteLogsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/whitelist/auth-keys': {
-      id: '/api/admin/whitelist/auth-keys'
-      path: '/api/admin/whitelist/auth-keys'
-      fullPath: '/api/admin/whitelist/auth-keys'
-      preLoaderRoute: typeof ApiAdminWhitelistAuthKeysRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/whitelist/export': {
-      id: '/api/admin/whitelist/export'
-      path: '/api/admin/whitelist/export'
-      fullPath: '/api/admin/whitelist/export'
-      preLoaderRoute: typeof ApiAdminWhitelistExportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/whitelist/import': {
-      id: '/api/admin/whitelist/import'
-      path: '/api/admin/whitelist/import'
-      fullPath: '/api/admin/whitelist/import'
-      preLoaderRoute: typeof ApiAdminWhitelistImportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/whitelist/json': {
-      id: '/api/admin/whitelist/json'
-      path: '/api/admin/whitelist/json'
-      fullPath: '/api/admin/whitelist/json'
-      preLoaderRoute: typeof ApiAdminWhitelistJsonRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/admin/whitelist/machines': {
-      id: '/api/admin/whitelist/machines'
-      path: '/api/admin/whitelist/machines'
-      fullPath: '/api/admin/whitelist/machines'
-      preLoaderRoute: typeof ApiAdminWhitelistMachinesRouteImport
-      parentRoute: typeof rootRouteImport
+    '/api/admin/access-codes/revoke': {
+      id: '/api/admin/access-codes/revoke'
+      path: '/revoke'
+      fullPath: '/api/admin/access-codes/revoke'
+      preLoaderRoute: typeof ApiAdminAccessCodesRevokeRouteImport
+      parentRoute: typeof ApiAdminAccessCodesRoute
     }
     '/api/delivery/file/$id': {
       id: '/api/delivery/file/$id'
@@ -853,112 +473,52 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDeliveryFileIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/showcase-videos/file/$category': {
-      id: '/api/showcase-videos/file/$category'
-      path: '/file/$category'
-      fullPath: '/api/showcase-videos/file/$category'
-      preLoaderRoute: typeof ApiShowcaseVideosFileCategoryRouteImport
-      parentRoute: typeof ApiShowcaseVideosRoute
-    }
-    '/api/admin/whitelist/machines/$id': {
-      id: '/api/admin/whitelist/machines/$id'
-      path: '/$id'
-      fullPath: '/api/admin/whitelist/machines/$id'
-      preLoaderRoute: typeof ApiAdminWhitelistMachinesIdRouteImport
-      parentRoute: typeof ApiAdminWhitelistMachinesRoute
-    }
-    '/api/admin/whitelist/machines/$id/regenerate-token': {
-      id: '/api/admin/whitelist/machines/$id/regenerate-token'
-      path: '/regenerate-token'
-      fullPath: '/api/admin/whitelist/machines/$id/regenerate-token'
-      preLoaderRoute: typeof ApiAdminWhitelistMachinesIdRegenerateTokenRouteImport
-      parentRoute: typeof ApiAdminWhitelistMachinesIdRoute
-    }
   }
 }
 
-interface ApiShowcaseVideosRouteChildren {
-  ApiShowcaseVideosFileCategoryRoute: typeof ApiShowcaseVideosFileCategoryRoute
+interface ApiAdminAccessCodesRouteChildren {
+  ApiAdminAccessCodesRevokeRoute: typeof ApiAdminAccessCodesRevokeRoute
 }
 
-const ApiShowcaseVideosRouteChildren: ApiShowcaseVideosRouteChildren = {
-  ApiShowcaseVideosFileCategoryRoute: ApiShowcaseVideosFileCategoryRoute,
+const ApiAdminAccessCodesRouteChildren: ApiAdminAccessCodesRouteChildren = {
+  ApiAdminAccessCodesRevokeRoute: ApiAdminAccessCodesRevokeRoute,
 }
 
-const ApiShowcaseVideosRouteWithChildren =
-  ApiShowcaseVideosRoute._addFileChildren(ApiShowcaseVideosRouteChildren)
-
-interface ApiAdminWhitelistMachinesIdRouteChildren {
-  ApiAdminWhitelistMachinesIdRegenerateTokenRoute: typeof ApiAdminWhitelistMachinesIdRegenerateTokenRoute
-}
-
-const ApiAdminWhitelistMachinesIdRouteChildren: ApiAdminWhitelistMachinesIdRouteChildren =
-  {
-    ApiAdminWhitelistMachinesIdRegenerateTokenRoute:
-      ApiAdminWhitelistMachinesIdRegenerateTokenRoute,
-  }
-
-const ApiAdminWhitelistMachinesIdRouteWithChildren =
-  ApiAdminWhitelistMachinesIdRoute._addFileChildren(
-    ApiAdminWhitelistMachinesIdRouteChildren,
-  )
-
-interface ApiAdminWhitelistMachinesRouteChildren {
-  ApiAdminWhitelistMachinesIdRoute: typeof ApiAdminWhitelistMachinesIdRouteWithChildren
-}
-
-const ApiAdminWhitelistMachinesRouteChildren: ApiAdminWhitelistMachinesRouteChildren =
-  {
-    ApiAdminWhitelistMachinesIdRoute:
-      ApiAdminWhitelistMachinesIdRouteWithChildren,
-  }
-
-const ApiAdminWhitelistMachinesRouteWithChildren =
-  ApiAdminWhitelistMachinesRoute._addFileChildren(
-    ApiAdminWhitelistMachinesRouteChildren,
-  )
+const ApiAdminAccessCodesRouteWithChildren =
+  ApiAdminAccessCodesRoute._addFileChildren(ApiAdminAccessCodesRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ActivateRoute: ActivateRoute,
   AdminRoute: AdminRoute,
-  InternshipsRoute: InternshipsRoute,
   LoginRoute: LoginRoute,
   OrdersRoute: OrdersRoute,
-  ResearchRoute: ResearchRoute,
+  PricingRoute: PricingRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  VerifyRoute: VerifyRoute,
-  ApiShowcaseVideosRoute: ApiShowcaseVideosRouteWithChildren,
-  BlogSlugRoute: BlogSlugRoute,
-  CategoryCatRoute: CategoryCatRoute,
   ProductsSlugRoute: ProductsSlugRoute,
-  ProgressTokenRoute: ProgressTokenRoute,
-  BlogIndexRoute: BlogIndexRoute,
-  ApiActivateSessionRoute: ApiActivateSessionRoute,
-  ApiAdminDeliveryRoute: ApiAdminDeliveryRoute,
-  ApiAdminPaymentLinksRoute: ApiAdminPaymentLinksRoute,
-  ApiAdminPreviewActivateRoute: ApiAdminPreviewActivateRoute,
-  ApiAdminProjectsRoute: ApiAdminProjectsRoute,
-  ApiAdminShowcaseVideosRoute: ApiAdminShowcaseVideosRoute,
-  ApiAdminSimulateRoute: ApiAdminSimulateRoute,
+  ApiAccessCodesRedeemRoute: ApiAccessCodesRedeemRoute,
+  ApiAdminAccessCodesRoute: ApiAdminAccessCodesRouteWithChildren,
+  ApiAdminAccessCodesDotjsonRoute: ApiAdminAccessCodesDotjsonRoute,
+  ApiAdminDeliveryFileRoute: ApiAdminDeliveryFileRoute,
+  ApiAdminPackagesRoute: ApiAdminPackagesRoute,
+  ApiAdminShowcaseVideoRoute: ApiAdminShowcaseVideoRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
-  ApiPaymentLinksSlugRoute: ApiPaymentLinksSlugRoute,
-  ApiProgressTokenRoute: ApiProgressTokenRoute,
-  ApiRerouteOpenrouterRoute: ApiRerouteOpenrouterRoute,
+  ApiCheckoutTierRoute: ApiCheckoutTierRoute,
+  ApiShowcaseVideoFileRoute: ApiShowcaseVideoFileRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
-  ApiWhitelistActivateRoute: ApiWhitelistActivateRoute,
-  ApiWhitelistRequestRoute: ApiWhitelistRequestRoute,
-  ApiWhitelistVerifyRoute: ApiWhitelistVerifyRoute,
   ApiAuthIndexRoute: ApiAuthIndexRoute,
-  ApiAdminRerouteLogsRoute: ApiAdminRerouteLogsRoute,
-  ApiAdminWhitelistAuthKeysRoute: ApiAdminWhitelistAuthKeysRoute,
-  ApiAdminWhitelistExportRoute: ApiAdminWhitelistExportRoute,
-  ApiAdminWhitelistImportRoute: ApiAdminWhitelistImportRoute,
-  ApiAdminWhitelistJsonRoute: ApiAdminWhitelistJsonRoute,
-  ApiAdminWhitelistMachinesRoute: ApiAdminWhitelistMachinesRouteWithChildren,
   ApiDeliveryFileIdRoute: ApiDeliveryFileIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

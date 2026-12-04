@@ -1,26 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { GraduationCap, ShieldCheck } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { signInWithEmail, signUpWithEmail } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { DoodleBackground } from "@/components/layout/doodle-background";
+import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "sonner";
+
+/** Only same-site relative paths — blocks open redirects like //evil.com. */
+function safeRedirect(v: unknown): string {
+  if (typeof v !== "string" || !v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\")) return "/orders";
+  return v.slice(0, 500);
+}
 
 export const Route = createFileRoute("/login")({
-  component: LoginPage,
-  head: () => ({
-    meta: [{ title: "Sign in | ExamHub" }],
+  validateSearch: (s: Record<string, unknown>): { redirect?: string; mode?: "signup" | "signin" } => ({
+    redirect: typeof s.redirect === "string" ? s.redirect : undefined,
+    mode: s.mode === "signup" ? "signup" : s.mode === "signin" ? "signin" : undefined,
   }),
+  head: () => ({ meta: [{ title: "Sign in | ExamHub" }] }),
+  component: LoginPage,
 });
 
 function LoginPage() {
-  const navigate = useNavigate();
+  const search = Route.useSearch();
+  const target = safeRedirect(search.redirect);
   const { user, isPending } = useCurrentUserState();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup">(search.mode ?? "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -30,179 +38,87 @@ function LoginPage() {
   useEffect(() => {
     if (isPending || !user || redirected.current) return;
     redirected.current = true;
-    void navigate({ to: "/", replace: true });
-  }, [user, isPending, navigate]);
+    window.location.href = target;
+  }, [user, isPending, target]);
 
-  function goHome() {
-    redirected.current = true;
-    try {
-      sessionStorage.setItem("examhub.just-signed-in", "1");
-    } catch {
-      /* ignore */
-    }
-    void navigate({ to: "/", replace: true });
-  }
-
-  async function onEmailSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
+    if (mode === "signup" && password.length < 8) {
+      toast.error("Use at least 8 characters for your password");
+      return;
+    }
     setLoading(true);
     try {
       if (mode === "signup") {
-        await signUpWithEmail({
-          email,
-          password,
-          name: name || email.split("@")[0] || "Student",
-        });
+        await signUpWithEmail({ email, password, name: name || email.split("@")[0] || "Student" });
         toast.success("Account created");
       } else {
         await signInWithEmail({ email, password });
         toast.success("Welcome back");
       }
-      await new Promise((r) => setTimeout(r, 200));
-      goHome();
+      redirected.current = true;
+      window.location.href = target;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Auth failed");
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
       setLoading(false);
     }
   }
 
-  if (isPending) {
-    return (
-      <div className="relative min-h-dvh w-full overflow-x-hidden">
-        <DoodleBackground />
-        <div className="relative z-10 flex min-h-dvh items-center justify-center p-4">
-          <div className="h-40 w-full max-w-md animate-pulse rounded-3xl bg-surface/80" />
-        </div>
-      </div>
-    );
-  }
-
-  if (user) {
-    return (
-      <div className="relative min-h-dvh w-full overflow-x-hidden">
-        <DoodleBackground />
-        <div className="relative z-10 flex min-h-dvh items-center justify-center p-4 text-sm text-fg-muted">
-          Taking you home…
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="relative min-h-dvh w-full max-w-[100vw] overflow-x-hidden">
-      <DoodleBackground />
-      <div className="relative z-10 flex min-h-dvh w-full items-center justify-center p-4">
-        <Card className="w-full max-w-md overflow-hidden shadow-glow">
-          <CardHeader className="items-center text-center">
-            <Link to="/" className="mb-2 flex items-center gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-fg">
-                <GraduationCap className="h-5 w-5" />
-              </span>
-              <span className="font-display text-xl font-bold text-fg">
-                Exam<span className="text-primary">Hub</span>
-              </span>
-            </Link>
-            <CardTitle>
-              {mode === "signin" ? "Sign in with email" : "Create account"}
-            </CardTitle>
-            <p className="text-sm text-fg-muted">
-              Email + password only — no Google
-            </p>
-          </CardHeader>
-          <CardContent className="min-w-0 space-y-5">
-            <form onSubmit={onEmailSubmit} className="min-w-0 space-y-3">
-              {mode === "signup" ? (
-                <div className="space-y-1.5">
-                  <Label htmlFor="name">Name</Label>
-                  <Input
-                    id="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Your name"
-                    className="w-full"
-                    autoComplete="name"
-                  />
-                </div>
-              ) : null}
-              <div className="space-y-1.5">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@email.com"
-                  autoComplete="email"
-                  className="w-full"
-                />
+    <div className="hero-bg flex min-h-dvh items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md">
+        <div className="mb-8 flex justify-center">
+          <Logo />
+        </div>
+        <div className="rounded-3xl border border-border bg-surface p-8 shadow-[var(--shadow-card)]">
+          <h1 className="text-2xl font-extrabold">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
+          <p className="mt-1 text-sm text-fg-muted">
+            {mode === "signin"
+              ? "Sign in to open your SAT prep dashboard."
+              : "Use the same email you used at checkout so your package unlocks automatically."}
+          </p>
+          <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-bg-soft p-1 text-sm font-semibold">
+            {(["signin", "signup"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={mode === m ? "rounded-lg bg-surface py-2 text-fg shadow-sm" : "rounded-lg py-2 text-fg-muted"}
+              >
+                {m === "signin" ? "Sign in" : "Sign up"}
+              </button>
+            ))}
+          </div>
+          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+            {mode === "signup" ? (
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
-                  autoComplete={
-                    mode === "signup" ? "new-password" : "current-password"
-                  }
-                  className="w-full"
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading
-                  ? "Please wait…"
-                  : mode === "signin"
-                    ? "Sign in"
-                    : "Create account"}
-              </Button>
-            </form>
-
-            <div className="flex items-start gap-2 rounded-xl bg-bg-soft px-3 py-2.5 text-xs text-fg-muted">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <p>
-                Use a real email you check. Admin: minjunnios@gmail.com. Support
-                Discord: minjunio.
-              </p>
+            ) : null}
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </div>
-
-            <p className="text-center text-sm text-fg-muted">
-              {mode === "signin" ? (
-                <>
-                  New here?{" "}
-                  <button
-                    type="button"
-                    className="font-semibold text-primary hover:underline"
-                    onClick={() => setMode("signup")}
-                  >
-                    Create an account
-                  </button>
-                </>
-              ) : (
-                <>
-                  Already have an account?{" "}
-                  <button
-                    type="button"
-                    className="font-semibold text-primary hover:underline"
-                    onClick={() => setMode("signin")}
-                  >
-                    Sign in
-                  </button>
-                </>
-              )}
-            </p>
-            <p className="text-center">
-              <Link to="/" className="text-sm text-muted hover:text-primary">
-                ← Back to home
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading || isPending}>
+              {loading ? <Loader2 className="animate-spin" /> : null}
+              {mode === "signin" ? "Sign in" : "Create account"}
+            </Button>
+          </form>
+        </div>
       </div>
     </div>
   );
