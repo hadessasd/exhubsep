@@ -391,10 +391,10 @@ export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence
 
 function escapeHtml(value: string) {
   return value
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, """);
+    .replace(/&/g, "&" + "amp;")
+    .replace(/</g, "&" + "lt;")
+    .replace(/>/g, "&" + "gt;")
+    .replace(/"/g, "&" + "quot;");
 }
 
 function hashCode(code: string) {
