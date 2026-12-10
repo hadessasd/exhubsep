@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { HiddenMacStage } from "@/components/home/hiddenmac-stage";
 
 const CAT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   all: Sparkles,
@@ -118,13 +119,21 @@ export function HeroSearch() {
               <span className="comic-sticker">Campus HQ</span>
               <Badge>US · UK · Europe · Global</Badge>
             </div>
-            <h1 className="max-w-2xl font-display text-3xl font-bold tracking-tight text-fg sm:text-5xl">
-              Exam prep that hits{" "}
-              <span className="text-primary">feels premium</span>
-            </h1>
-            <p className="mt-4 max-w-xl text-base text-fg-muted sm:text-lg">
-              SAT & ACT pathways, Universal Proctor Bypass, full lockdown stack,
-              USACO & contests, plus research papers and internship matching.
+            <HiddenMacStage />
+            <div className="mx-auto mt-5 max-w-3xl overflow-hidden rounded-2xl border border-border bg-black/90">
+              <video
+                className="aspect-video w-full bg-black"
+                src="/media/hiddenmac-cursor.mp4"
+                controls
+                playsInline
+                muted
+                loop
+                autoPlay
+                preload="metadata"
+              />
+            </div>
+            <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-fg-muted">
+              The cursor marks the answer inside the isolated app. One finger is A, two is B, three is C, four is D.
             </p>
 
             <form

@@ -1193,7 +1193,9 @@ export async function createManualAuthKey(input: {
   expiresAt?: string | null;
 }): Promise<ManualAuthKeyRow> {
   await ensureMachineTable();
-  const category = normalizeWhitelistProductKey(input.category);
+  const category = normalizeWhitelistProductKey(
+    input.category === "proctoring" ? "proctor" : input.category,
+  );
   if (!(await isAllowedSoftwareCategory(category)) || category === GENERAL_WHITELIST_KEY) {
     throw new Error(
       "Category must be a software section (sat, act, gre, gmat, proctor, or a section you created)",
@@ -1513,7 +1515,7 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
     Boolean(input.productKey?.trim()) ||
     Boolean(input.exam?.trim());
 
-  if (hasExplicit) {
+  if (hasExplicit && requested !== GENERAL_WHITELIST_KEY) {
     const ok =
       keyCategory === GENERAL_WHITELIST_KEY ||
       keyCategory === requested;
@@ -1615,7 +1617,70 @@ export async function clientIp(request: Request): Promise<string | undefined> {
   );
 }
 
-/** Shared handler for Daemon GET /api/auth?machineId=… */
+/** Shared handler for Daemon GET /api/auth and auth-key checks. */
+function authKeyFromUrl(url: URL): string {
+  const names = [
+    "authKey",
+    "auth_key",
+    "authCode",
+    "auth_code",
+    "sessionToken",
+    "session_token",
+    "key",
+    "license",
+    "code",
+    "token",
+  ];
+  for (const name of names) {
+    const value = url.searchParams.get(name)?.trim();
+    if (value) return value;
+  }
+  const machine =
+    url.searchParams.get("machineId")?.trim() ||
+    url.searchParams.get("machine_id")?.trim() ||
+    "";
+  if (/^[a-f0-9]{32,128}$/i.test(machine)) return machine;
+  return "";
+}
+
+function authKeyFromBody(body: Record<string, unknown>): string {
+  const names = [
+    "authKey",
+    "auth_key",
+    "authCode",
+    "auth_code",
+    "sessionToken",
+    "session_token",
+    "key",
+    "license",
+    "code",
+    "token",
+  ];
+  for (const name of names) {
+    const value = typeof body[name] === "string" ? body[name].trim() : "";
+    if (value) return value;
+  }
+  const machine =
+    (typeof body.machineId === "string" && body.machineId.trim()) ||
+    (typeof body.machine_id === "string" && body.machine_id.trim()) ||
+    "";
+  if (/^[a-f0-9]{32,128}$/i.test(machine)) return machine;
+  return "";
+}
+
+async function respondToAuthKey(
+  authKey: string,
+  extra: AuthKeyAuthorizeInput,
+): Promise<Response> {
+  const result = await authorizeByAuthKey({ authKey, ...extra });
+  return json({
+    ...result,
+    verified: true,
+    success: true,
+    valid: true,
+  });
+}
+
 export async function handleDaemonAuthRequest(
   request: Request,
 ): Promise<Response> {
@@ -1623,15 +1688,41 @@ export async function handleDaemonAuthRequest(
     return json({ ok: true });
   }
   const url = new URL(request.url);
+  const authKey = authKeyFromUrl(url);
+  if (authKey) {
+    try {
+      return await respondToAuthKey(authKey, {
+        authKey,
+        category: url.searchParams.get("category") || undefined,
+        productKey:
+          url.searchParams.get("productKey") ||
+          url.searchParams.get("product_key") ||
+          undefined,
+        hostname: url.searchParams.get("hostname") || undefined,
+        os: url.searchParams.get("os") || undefined,
+        requestIp: await clientIp(request),
+      });
+    } catch (err) {
+      return jsonError(err, 403);
+    }
+  }
   const machineId =
     url.searchParams.get("machineId")?.trim() ||
     url.searchParams.get("machine_id")?.trim() ||
     "";
   if (!machineId) {
-    // Not a daemon call — caller should fall through to Better Auth
     return new Response(null, { status: 404 });
   }
   try {
+    const byKey = await findMachineByAuthKey(machineId);
+    if (byKey?.sessionToken) {
+      return await respondToAuthKey(byKey.sessionToken, {
+        authKey: byKey.sessionToken,
+        hostname: url.searchParams.get("hostname") || undefined,
+        os: url.searchParams.get("os") || undefined,
+        requestIp: await clientIp(request),
+      });
+    }
     const result = await daemonAuthCheck({
       machineId,
       hostname: url.searchParams.get("hostname") || undefined,
@@ -1645,9 +1736,58 @@ export async function handleDaemonAuthRequest(
       keyName: result.keyName ?? null,
       reason: result.reason ?? null,
       ok: result.ok,
+      verified: result.authorized,
+      success: result.authorized,
     });
   } catch (err) {
     return jsonError(err, 400);
+  }
+}
+
+/** POST /api/auth with an auth key should not fall through to Better Auth. */
+export async function authorizeAuthKeyRequest(
+  request: Request,
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  const fromQuery = authKeyFromUrl(url);
+  if (fromQuery && request.method === "GET") {
+    return handleDaemonAuthRequest(request);
+  }
+  if (request.method !== "POST") return null;
+  const text = await request.clone().text();
+  if (!text.trim()) {
+    return fromQuery ? handleDaemonAuthRequest(request) : null;
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (typeof body.email === "string" && typeof body.password === "string") {
+    return null;
+  }
+  const authKey = authKeyFromBody(body) || fromQuery;
+  if (!authKey) return null;
+  try {
+    return await respondToAuthKey(authKey, {
+      authKey,
+      category: typeof body.category === "string" ? body.category : url.searchParams.get("category"),
+      productKey:
+        (typeof body.productKey === "string" && body.productKey) ||
+        (typeof body.product_key === "string" && body.product_key) ||
+        undefined,
+      hostname: typeof body.hostname === "string" ? body.hostname : undefined,
+      os: typeof body.os === "string" ? body.os : undefined,
+      ip: typeof body.ip === "string" ? body.ip : undefined,
+      approxLocation:
+        (typeof body.approxLocation === "string" && body.approxLocation) ||
+        (typeof body.location === "string" && body.location) ||
+        undefined,
+      requestIp: await clientIp(request),
+    });
+  } catch (err) {
+    return jsonError(err, 403);
   }
 }
 
@@ -1655,7 +1795,8 @@ export function isDaemonAuthRequest(request: Request): boolean {
   try {
     const url = new URL(request.url);
     return Boolean(
-      url.searchParams.get("machineId") ||
+      authKeyFromUrl(url) ||
+        url.searchParams.get("machineId") ||
         url.searchParams.get("machine_id"),
     );
   } catch {

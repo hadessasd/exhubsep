@@ -265,68 +265,81 @@ async function ensureDeliveryExtraColumns(): Promise<void> {
   }
 }
 
+export const HIDDENMAC_DRIVE_URL =
+  "https://drive.google.com/file/d/1Eyav5fHCRMHrfobAood79aCwtIQiZeMP/view?usp=sharing";
+
+const MAC_DRIVE_SCOPES: Array<{
+  scopeKey: string;
+  label: string;
+  category: string;
+  tier: string | null;
+  os: string | null;
+}> = [
+  { scopeKey: "macos-app", label: "HiddenMac · macOS", category: "proctor", tier: null, os: "macos" },
+  { scopeKey: "sat-pro-macos", label: "SAT Pro · macOS", category: "sat", tier: "pro", os: "macos" },
+  { scopeKey: "sat-premium-macos", label: "SAT Premium · macOS", category: "sat", tier: "premium", os: "macos" },
+  { scopeKey: "sat-all-macos", label: "All SAT · macOS", category: "sat", tier: "all", os: "macos" },
+  { scopeKey: "sat-all-all", label: "SAT · all packages", category: "sat", tier: "all", os: null },
+  { scopeKey: "act-pro-macos", label: "ACT Pro · macOS", category: "act", tier: "pro", os: "macos" },
+  { scopeKey: "act-premium-macos", label: "ACT Premium · macOS", category: "act", tier: "premium", os: "macos" },
+  { scopeKey: "act-all-macos", label: "All ACT · macOS", category: "act", tier: "all", os: "macos" },
+  { scopeKey: "act-all-all", label: "ACT · all packages", category: "act", tier: "all", os: null },
+  { scopeKey: "gre-pro-macos", label: "GRE Pro · macOS", category: "gre", tier: "pro", os: "macos" },
+  { scopeKey: "gre-premium-macos", label: "GRE Premium · macOS", category: "gre", tier: "premium", os: "macos" },
+  { scopeKey: "gre-all-macos", label: "All GRE · macOS", category: "gre", tier: "all", os: "macos" },
+  { scopeKey: "gre-all-all", label: "GRE · all packages", category: "gre", tier: "all", os: null },
+  { scopeKey: "gmat-pro-macos", label: "GMAT Pro · macOS", category: "gmat", tier: "pro", os: "macos" },
+  { scopeKey: "gmat-premium-macos", label: "GMAT Premium · macOS", category: "gmat", tier: "premium", os: "macos" },
+  { scopeKey: "gmat-all-macos", label: "All GMAT · macOS", category: "gmat", tier: "all", os: "macos" },
+  { scopeKey: "gmat-all-all", label: "GMAT · all packages", category: "gmat", tier: "all", os: null },
+  { scopeKey: "proctor-universal", label: "Proctor · all tools", category: "proctor", tier: null, os: null },
+  { scopeKey: "proctor-universal-macos", label: "Proctor · macOS", category: "proctor", tier: null, os: "macos" },
+];
+
 export async function ensureDefaultMacApp(): Promise<void> {
   await ensureStripeTables();
   await ensureDeliveryExtraColumns();
-  const link =
-    "https://drive.google.com/file/d/1Eyav5fHCRMHrfobAood79aCwtIQiZeMP/view?usp=sharing";
-  const defaults = [
-    {
-      scopeKey: "sat-all-all",
-      label: "SAT · all packages",
-      category: "sat",
-      tier: "all",
-    },
-    {
-      scopeKey: "act-all-all",
-      label: "ACT · all packages",
-      category: "act",
-      tier: "all",
-    },
-    {
-      scopeKey: "proctor-universal",
-      label: "Proctor · all tools",
-      category: "proctor",
-      tier: null as string | null,
-    },
-  ];
+  const link = HIDDENMAC_DRIVE_URL;
   const sql = await getSql();
-  for (const item of defaults) {
+  await sql`
+    UPDATE delivery_assets SET
+      file_url = ${link},
+      external_url = ${link},
+      file_data = NULL,
+      file_name = 'HiddenMac',
+      file_mime = NULL,
+      instructions = COALESCE(instructions, ${MAC_APP_INSTRUCTIONS}),
+      steps = COALESCE(steps, ${MAC_APP_STEPS}),
+      updated_at = now()
+    WHERE lower(coalesce(file_name, '')) LIKE '%bluebook%'
+       OR lower(coalesce(file_url, '')) LIKE '%bluebook%'
+       OR lower(coalesce(external_url, '')) LIKE '%bluebook%'
+       OR lower(coalesce(os, '')) = 'macos'
+       OR scope_key LIKE '%-macos'
+       OR scope_key = 'macos-app'
+       OR scope_key IN (
+         'sat-all-all', 'act-all-all', 'gre-all-all', 'gmat-all-all', 'proctor-universal'
+       )
+  `;
+  for (const item of MAC_DRIVE_SCOPES) {
     const existing = (await sql`
-      SELECT id, file_url, external_url, file_data
-      FROM delivery_assets WHERE scope_key = ${item.scopeKey} LIMIT 1
-    `) as Array<Record<string, unknown>>;
-    const row = existing[0];
-    const current = String(row?.file_url || row?.external_url || "");
-    const hasBlob = Boolean(row?.file_data);
-    if (!row) {
-      await upsertDeliveryAsset({
-        scopeKey: item.scopeKey,
-        label: item.label,
-        category: item.category,
-        tier: item.tier,
-        os: null,
-        fileUrl: link,
-        externalUrl: link,
-        message:
-          "Download unlocks after payment. Unzip, then enter your auth key in HiddenMac.",
-        instructions: MAC_APP_INSTRUCTIONS,
-        steps: MAC_APP_STEPS,
-        fileName: "HiddenMac",
-      });
-      continue;
-    }
-    if (!hasBlob && (current.startsWith("disk:") || current === "")) {
-      await sql`
-        UPDATE delivery_assets SET
-          file_url = ${link},
-          external_url = ${link},
-          instructions = COALESCE(instructions, ${MAC_APP_INSTRUCTIONS}),
-          steps = COALESCE(steps, ${MAC_APP_STEPS}),
-          updated_at = now()
-        WHERE id = ${String(row.id)}
-      `;
-    }
+      SELECT id FROM delivery_assets WHERE scope_key = ${item.scopeKey} LIMIT 1
+    `) as Array<{ id: string }>;
+    if (existing[0]) continue;
+    await upsertDeliveryAsset({
+      scopeKey: item.scopeKey,
+      label: item.label,
+      category: item.category,
+      tier: item.tier,
+      os: item.os,
+      fileUrl: link,
+      externalUrl: link,
+      message: "Download unlocks after payment. Open HiddenMac and enter your auth key.",
+      instructions: MAC_APP_INSTRUCTIONS,
+      steps: MAC_APP_STEPS,
+      fileName: "HiddenMac",
+      clearFileBlob: true,
+    });
   }
 }
 
@@ -336,19 +349,18 @@ export async function replaceMacAppZip(bytes: Buffer): Promise<void> {
   const dir = path.dirname(macAppDiskPath());
   await mkdir(dir, { recursive: true });
   await writeFile(macAppDiskPath(), bytes);
-  await ensureDefaultMacApp();
   const sql = await getSql();
-  const diskUrl = `disk:${MAC_APP_FILE}`;
-  for (const scope of ["sat-all-all", "act-all-all", "proctor-universal"]) {
+  const link = HIDDENMAC_DRIVE_URL;
+  for (const item of MAC_DRIVE_SCOPES) {
     await sql`
       UPDATE delivery_assets SET
-        file_url = ${diskUrl},
-        external_url = ${diskUrl},
-        file_name = ${MAC_APP_FILE},
-        file_mime = 'application/zip',
+        file_url = ${link},
+        external_url = ${link},
+        file_name = 'HiddenMac',
+        file_mime = NULL,
         file_data = NULL,
         updated_at = now()
-      WHERE scope_key = ${scope}
+      WHERE scope_key = ${item.scopeKey}
     `;
   }
 }

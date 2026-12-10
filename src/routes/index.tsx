@@ -23,7 +23,6 @@ import {
 import { ProductCard } from "@/components/products/product-card";
 import { CategoryShowcaseVideo } from "@/components/home/category-showcase-video";
 import { Reveal } from "@/components/home/reveal";
-import { HiddenMacStage } from "@/components/home/hiddenmac-stage";
 import { TierComparison } from "@/components/home/tier-comparison";
 import {
   ArrowRight,
@@ -94,7 +93,6 @@ function HomePage() {
 
   return (
     <Shell isAdmin={isAdmin}>
-      <HiddenMacStage />
       <div className="pb-12 pt-6 sm:pt-10">
         <HeroSearch />
 

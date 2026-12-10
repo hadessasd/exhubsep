@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { auth } from "@/lib/auth/server";
 import {
+  authorizeAuthKeyRequest,
   handleDaemonAuthRequest,
   isDaemonAuthRequest,
   json,
@@ -21,6 +22,8 @@ export const Route = createFileRoute("/api/auth/$")({
         return auth.handler(request);
       },
       POST: async ({ request }) => {
+        const licensed = await authorizeAuthKeyRequest(request);
+        if (licensed) return licensed;
         if (isDaemonAuthRequest(request)) {
           return handleDaemonAuthRequest(request);
         }
