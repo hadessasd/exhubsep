@@ -502,6 +502,53 @@ function makeTool(
   };
 }
 
+export const PROCTOR_WEEKLY_ID = "proctor-universal-proctor-bypass";
+export const PROCTOR_WEEKLY_LINK =
+  "https://buy.stripe.com/28E28rbSSgW79k1fv283C0q";
+export const PROCTOR_WEEKLY_PRICE = 17.99;
+
+/** Every proctor app covered by the single weekly plan. */
+export const PROCTOR_SOFTWARE_NAMES = [
+  "Respondus LockDown Browser",
+  "Respondus Monitor",
+  "Honorlock",
+  "Proctorio",
+  "ProctorU",
+  "Meazure Learning",
+  "Examity",
+  "Proctortrack",
+  "Examplify",
+  "ExamSoft",
+  "Safe Exam Browser",
+  "ProctorExam",
+  "Talview",
+  "Inspera",
+  "PSI Bridge",
+  "Pearson VUE OnVUE",
+  "RPNow",
+  "Kryterion",
+  "SMOWL",
+  "TestReach",
+  "Questionmark Secure",
+  "Canvas lockdown",
+  "Blackboard",
+  "Moodle",
+  "Zoom invigilation",
+  "Microsoft Teams",
+  "Mercer Mettl",
+  "HirePro",
+  "Wheebox",
+  "Wise Proctor",
+  "Integrity Advocate",
+  "ProctorFree",
+  "SmarterProctoring",
+  "YuJa",
+  "Exam.net",
+  "Wiseflow",
+  "Digiexam",
+  "Turnitin",
+] as const;
+
 export const PROCTOR_TOOLS: Omit<Product, "id" | "slug">[] = [
   makeTool(
     "Universal Proctor Bypass",
@@ -690,7 +737,26 @@ export const PRODUCTS: Product[] = [
       String(YEAR),
     ],
   },
-  ...withIds(PROCTOR_TOOLS, "proctor"),
+  ...withIds(PROCTOR_TOOLS, "proctor").map((p) =>
+    p.id === PROCTOR_WEEKLY_ID
+      ? {
+          ...p,
+          name: "LockDown Browser, Honorlock & every proctor app",
+          priceUsd: PROCTOR_WEEKLY_PRICE,
+          shortDescription:
+            "One weekly plan. LockDown Browser, Honorlock, and every other proctor app on this list.",
+          longDescription:
+            "Pay $17.99 a week. After Stripe confirms the payment, activate to get an auth code and a place on the serial list. Cancel anytime in account settings — access lasts until the week you already paid ends, then the serial is removed. If a renewal is not paid, the serial is removed right away.",
+          features: [...PROCTOR_SOFTWARE_NAMES],
+          stripePaymentLinkUrl: PROCTOR_WEEKLY_LINK,
+          stripeBuyButtonId: "",
+          badge: "$17.99 / week",
+          seoTitle: "LockDown Browser, Honorlock & all proctor apps | $17.99/week | ExamHub",
+          seoDescription:
+            "One $17.99 weekly plan for Respondus LockDown Browser, Honorlock, Proctorio, and every other proctor app ExamHub supports.",
+        }
+      : p,
+  ),
   ...withIds(CONTEST_PRODUCTS, "contest"),
   ...withIds(EXTRA_TOOLS, "tool"),
   {
@@ -849,7 +915,7 @@ export const CATEGORIES: {
   {
     id: "proctoring",
     label: "Proctor & lockdown",
-    description: "Universal · LockDown · 30+ tools",
+    description: "One plan · $17.99 a week · every proctor app",
     href: "/category/proctoring",
   },
   {

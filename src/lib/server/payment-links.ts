@@ -8,7 +8,7 @@ import {
   STRIPE_PAYMENT_LINKS,
   withStripeClientReference,
 } from "@/lib/data/stripe";
-import { getProductBySlug, PRODUCTS } from "@/lib/data/catalog";
+import { getProductBySlug, PRODUCTS, PROCTOR_WEEKLY_ID, PROCTOR_WEEKLY_LINK } from "@/lib/data/catalog";
 
 export type BillingMode = "one_time" | "recurring";
 export type BillingInterval = "week" | "month" | "year";
@@ -86,6 +86,25 @@ CREATE TABLE IF NOT EXISTS product_payment_links (
         `;
       }
     }
+    await sql`
+      INSERT INTO product_payment_links (
+        product_key, label, exam_family, payment_link_url, notes, billing_mode, billing_interval
+      ) VALUES (
+        ${PROCTOR_WEEKLY_ID},
+        ${"All proctor apps"},
+        ${"proctoring"},
+        ${PROCTOR_WEEKLY_LINK},
+        ${"$17.99 per week. Verified payment whitelists the serial. Cancel in account settings."},
+        ${"recurring"},
+        ${"week"}
+      )
+      ON CONFLICT (product_key) DO UPDATE SET
+        payment_link_url = ${PROCTOR_WEEKLY_LINK},
+        billing_mode = 'recurring',
+        billing_interval = 'week',
+        label = EXCLUDED.label,
+        updated_at = now()
+    `;
   })().catch((e) => {
     linksReady = null;
     throw e;

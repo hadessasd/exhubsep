@@ -4,7 +4,7 @@ import { Check, ArrowLeft } from "lucide-react";
 import { Shell } from "@/components/layout/shell";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { Badge } from "@/components/ui/badge";
-import { getProductBySlug, PRODUCTS, type Product } from "@/lib/data/catalog";
+import { getProductBySlug, PRODUCTS, PROCTOR_WEEKLY_ID, type Product } from "@/lib/data/catalog";
 import { formatUsd } from "@/lib/utils";
 import {
   applyOverride,
@@ -22,7 +22,18 @@ export const Route = createFileRoute("/products/$slug")({
         params: { slug: params.slug.replace("-standard", "-pro") },
       });
     }
-    const product = getProductBySlug(params.slug) ?? null;
+    const found = getProductBySlug(params.slug) ?? null;
+    if (
+      found &&
+      found.category === "proctoring" &&
+      found.id !== PROCTOR_WEEKLY_ID
+    ) {
+      throw redirect({
+        to: "/products/$slug",
+        params: { slug: PROCTOR_WEEKLY_ID },
+      });
+    }
+    const product = found;
     return { product, slug: params.slug };
   },
   head: ({ loaderData }) => {
@@ -95,7 +106,11 @@ function ProductPage() {
 
   const product = base;
   const related = PRODUCTS.filter(
-    (p) => loaded && p.category === product.category && p.id !== product.id,
+    (p) =>
+      loaded &&
+      p.category === product.category &&
+      p.category !== "proctoring" &&
+      p.id !== product.id,
   ).slice(0, 3);
 
   return (

@@ -3,6 +3,9 @@ import { Shell } from "@/components/layout/shell";
 import { ProductCard } from "@/components/products/product-card";
 import {
   CATEGORIES,
+  PROCTOR_SOFTWARE_NAMES,
+  PROCTOR_WEEKLY_ID,
+  PROCTOR_WEEKLY_PRICE,
   getProductsByCategory,
   type ProductCategory,
 } from "@/lib/data/catalog";
@@ -23,7 +26,10 @@ export const Route = createFileRoute("/category/$cat")({
     if (!VALID.includes(params.cat as ProductCategory)) throw notFound();
     const cat = params.cat as ProductCategory;
     const meta = CATEGORIES.find((c) => c.id === cat);
-    const products = getProductsByCategory(cat);
+    const products =
+      cat === "proctoring"
+        ? getProductsByCategory(cat).filter((p) => p.id === PROCTOR_WEEKLY_ID)
+        : getProductsByCategory(cat);
     return { cat, meta, products };
   },
   head: ({ loaderData }) => {
@@ -64,9 +70,16 @@ function CategoryPage() {
         <p className="mt-2 max-w-2xl text-fg-muted">
           {meta?.description ?? "Browse ExamHub listings in this category."}
         </p>
-        <p className="mt-1 text-sm text-muted">
-          {products.length} listing{products.length === 1 ? "" : "s"}
-        </p>
+        {cat === "proctoring" ? (
+          <p className="mt-4 max-w-2xl text-sm text-fg-muted">
+            ${PROCTOR_WEEKLY_PRICE.toFixed(2)} a week covers{" "}
+            {PROCTOR_SOFTWARE_NAMES.join(", ")}.
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-muted">
+            {products.length} listing{products.length === 1 ? "" : "s"}
+          </p>
+        )}
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((p) => (

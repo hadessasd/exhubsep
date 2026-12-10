@@ -810,6 +810,93 @@ export async function endSubscriptionAccess(input: {
   `;
 }
 
+export type AccountSubscription = {
+  subscriptionId: string;
+  sessionId: string;
+  productKey: string;
+  amountCents: number;
+  currency: string;
+  machineStatus: string | null;
+  expiresAt: string | null;
+  billingMode: string | null;
+};
+
+export async function listSubscriptionsForEmail(
+  email: string,
+): Promise<AccountSubscription[]> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return [];
+  await ensureSubscriptionColumns();
+  const { expireLapsedMachines } = await import("@/lib/server/whitelist");
+  await expireLapsedMachines();
+  const sql = await getSql();
+  const rows = (await sql`
+    SELECT
+      p.subscription_id,
+      p.session_id,
+      p.product_key,
+      p.amount_cents,
+      p.currency,
+      m.status AS machine_status,
+      m.expires_at,
+      m.billing_mode
+    FROM stripe_payments p
+    LEFT JOIN machine_whitelist m
+      ON m.stripe_subscription_id = p.subscription_id
+      OR m.stripe_session_id = p.session_id
+    WHERE lower(COALESCE(p.customer_email, '')) = ${normalized}
+      AND p.subscription_id IS NOT NULL
+    ORDER BY p.created_at DESC
+    LIMIT 20
+  `) as Array<Record<string, unknown>>;
+  const seen = new Set<string>();
+  const out: AccountSubscription[] = [];
+  for (const row of rows) {
+    const subscriptionId = String(row.subscription_id || "");
+    if (!subscriptionId || seen.has(subscriptionId)) continue;
+    seen.add(subscriptionId);
+    out.push({
+      subscriptionId,
+      sessionId: String(row.session_id || ""),
+      productKey: String(row.product_key || ""),
+      amountCents: Number(row.amount_cents || 0),
+      currency: String(row.currency || "usd"),
+      machineStatus: (row.machine_status as string) ?? null,
+      expiresAt: row.expires_at
+        ? new Date(row.expires_at as string).toISOString()
+        : null,
+      billingMode: (row.billing_mode as string) ?? null,
+    });
+  }
+  return out;
+}
+
+/** Stop renewal. The serial stays until the week already paid for ends. */
+export async function cancelSubscriptionAtPeriodEnd(input: {
+  email: string;
+  subscriptionId: string;
+}): Promise<{ expiresAt: string | null; status: string }> {
+  const owned = await listSubscriptionsForEmail(input.email);
+  const match = owned.find((row) => row.subscriptionId === input.subscriptionId);
+  if (!match) throw new Error("Subscription not found on this account");
+  const apiKey = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!apiKey) throw new Error("Stripe is not configured on the server");
+  const Stripe = (await import("stripe")).default;
+  const stripe = new Stripe(apiKey);
+  const updated = await stripe.subscriptions.update(input.subscriptionId, {
+    cancel_at_period_end: true,
+  });
+  const periodEnd = (updated as { current_period_end?: number | null }).current_period_end;
+  const expiresAt = periodEnd ? new Date(periodEnd * 1000).toISOString() : match.expiresAt;
+  if (expiresAt) {
+    await endSubscriptionAccess({
+      subscriptionId: input.subscriptionId,
+      expiresAt,
+    });
+  }
+  return { expiresAt, status: updated.status };
+}
+
 export function publicSiteOrigin(request?: Request): string {
   if (process.env.BETTER_AUTH_URL) {
     return process.env.BETTER_AUTH_URL.replace(/\/+$/, "");

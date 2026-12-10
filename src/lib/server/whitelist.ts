@@ -267,8 +267,23 @@ export async function requireAdminFromRequest(request: Request) {
   return { id: session.user.id, email };
 }
 
+export async function expireLapsedMachines(): Promise<number> {
+  await ensureMachineTable();
+  const sql = await getSql();
+  const rows = (await sql`
+    UPDATE machine_whitelist
+    SET status = 'expired', updated_at = now()
+    WHERE status = 'active'
+      AND expires_at IS NOT NULL
+      AND expires_at < now()
+    RETURNING id
+  `) as Array<{ id: string }>;
+  return rows.length;
+}
+
 export async function listMachines(): Promise<MachineRow[]> {
   await ensureMachineTable();
+  await expireLapsedMachines();
   const sql = await getSql();
   const rows = (await sql`
     SELECT * FROM machine_whitelist ORDER BY created_at DESC LIMIT 2000

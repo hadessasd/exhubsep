@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   PRODUCTS,
+  PROCTOR_SOFTWARE_NAMES,
+  PROCTOR_WEEKLY_PRICE,
   SUPPORT_TELEGRAM,
   SUPPORT_TELEGRAM_URL,
   getProductsByCategory,
@@ -86,20 +88,15 @@ function HomePage() {
     ...SECTION_NAV,
     ...catalog.sections.map((s) => ({ id: `section-${s.id}`, label: s.title })),
   ];
-  const universal = PRODUCTS.find((p) => p.id.includes("universal-proctor"));
-  const proctors = getProductsByCategory("proctoring").filter(
-    (p) => !p.id.includes("universal"),
-  );
+  const weekly = PRODUCTS.find((p) => p.id.includes("universal-proctor"));
   const contests = getProductsByCategory("contests");
   const tools = getProductsByCategory("tools");
 
   return (
     <Shell isAdmin={isAdmin}>
+      <HiddenMacStage />
       <div className="pb-12 pt-6 sm:pt-10">
-        <HiddenMacStage />
-        <div className="mt-8">
-          <HeroSearch />
-        </div>
+        <HeroSearch />
 
         {/* Prominent Telegram */}
         <Reveal className="mx-auto mt-7 max-w-6xl px-4 sm:px-6">
@@ -280,64 +277,55 @@ function HomePage() {
           />
         ))}
 
-        {/* Proctor lockdown browsers — universal delivery */}
         <section
           id="section-proctoring"
           className="mx-auto mt-16 scroll-mt-24 max-w-6xl px-4 sm:px-6"
         >
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-4">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-                <Shield className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-                  Lockdown browsers
-                </p>
-                <h2 className="font-display text-2xl font-bold text-fg sm:text-3xl">
-                  Proctor tools
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-                  LockDown Browser, Honorlock, Proctorio & 30+ platforms — one
-                  shared <strong>universal</strong> software delivery pack (not
-                  siloed per exam).
-                </p>
-              </div>
+          <div className="mb-6 flex items-start gap-3 border-b border-border/80 pb-4">
+            <span className="mt-0.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+              <Shield className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                Proctoring
+              </p>
+              <h2 className="font-display text-2xl font-bold text-fg sm:text-3xl">
+                Every proctor app, one plan
+              </h2>
             </div>
-            <a
-              href="/category/proctoring"
-              className="text-sm font-semibold text-primary hover:underline"
-            >
-              View all proctor tools
-            </a>
           </div>
-
-          <div className="comic-panel category-box overflow-hidden bg-surface p-3 sm:p-4">
-            <div className="grid gap-4 lg:has-[data-showcase]:grid-cols-[minmax(220px,38%)_minmax(0,1fr)] lg:has-[data-showcase]:items-start">
-              <CategoryShowcaseVideo category="proctor" />
-              <div className="min-w-0 space-y-4">
-                {universal ? (
-                  <div id="section-universal" className="scroll-mt-24">
-                    <ProductCard product={universal} featured />
-                  </div>
-                ) : null}
-                <div className="stagger-in grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {proctors.slice(0, 6).map((p) => (
-                    <ProductCard key={p.id} product={p} />
-                  ))}
-                </div>
-                {proctors.length > 6 ? (
-                  <div className="text-center">
-                    <a href="/category/proctoring">
-                      <Button variant="outline" className="btn-comic">
-                        See all {proctors.length} proctor tools
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </a>
-                  </div>
-                ) : null}
+          <div className="comic-panel category-box bg-surface p-4 sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-display text-3xl font-bold text-fg">
+                  ${PROCTOR_WEEKLY_PRICE.toFixed(2)}
+                  <span className="ml-1 text-base font-semibold text-fg-muted">/ week</span>
+                </p>
+                <p className="mt-2 max-w-xl text-sm text-fg-muted">
+                  LockDown Browser, Honorlock, and the rest of the list. A confirmed
+                  payment keeps the serial. Cancel in account settings and it stays
+                  until the paid week ends. A missed renewal removes it.
+                </p>
               </div>
+              {weekly ? (
+                <Link to="/products/$slug" params={{ slug: weekly.slug }}>
+                  <Button className="btn-comic">
+                    Get the weekly plan
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              ) : null}
             </div>
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {PROCTOR_SOFTWARE_NAMES.map((name) => (
+                <li
+                  key={name}
+                  className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-fg"
+                >
+                  {name}
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

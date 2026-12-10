@@ -194,7 +194,23 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             if (sub && end) {
               await renewSubscriptionAccess({
                 subscriptionId: sub,
-                expiresAt: new Date((end + 86400) * 1000).toISOString(),
+                expiresAt: new Date(end * 1000).toISOString(),
+              });
+            }
+          }
+
+          if (event.type === "invoice.payment_failed") {
+            const invoice = event.data.object as {
+              subscription?: string | { id?: string } | null;
+            };
+            const sub =
+              typeof invoice.subscription === "string"
+                ? invoice.subscription
+                : invoice.subscription?.id;
+            if (sub) {
+              await endSubscriptionAccess({
+                subscriptionId: sub,
+                expiresAt: new Date().toISOString(),
               });
             }
           }
@@ -217,6 +233,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 event.type === "customer.subscription.deleted" ||
                 sub.status === "canceled" ||
                 sub.status === "unpaid" ||
+                sub.status === "past_due" ||
                 sub.status === "incomplete_expired";
               if (dead && !sub.cancel_at_period_end) {
                 await endSubscriptionAccess({

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate } from "@tanstack/react-router";
+import { Navigate, Link } from "@tanstack/react-router";
 import { authEnabled, signOut } from "./client";
 import { useCurrentUser, useCurrentUserState } from "./use-current-user";
 
@@ -85,6 +85,13 @@ export function UserButton({ compact = false }: { compact?: boolean }) {
         </span>
       )}
       {authEnabled && (
+        <Link
+          to="/account"
+          className="shrink-0 text-xs font-medium text-fg-muted underline-offset-4 hover:text-primary hover:underline sm:text-sm"
+        >
+          Settings
+        </Link>
+      )}
         <button
           type="button"
           onClick={() => {
