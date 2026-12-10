@@ -19,24 +19,22 @@ import {
   packageToProduct,
   usePublicCatalog,
 } from "@/lib/catalog-client";
-import { ProductCard } from "@/components/products/product-card";
-import { CategoryShowcaseVideo } from "@/components/home/category-showcase-video";
+import {
+  CategoryShowcaseVideo,
+  useCategoryHasShowcaseVideo,
+} from "@/components/home/category-showcase-video";
 import { Reveal } from "@/components/home/reveal";
 import { cn, formatUsd } from "@/lib/utils";
 import {
   ArrowRight,
-  BookOpen,
   Briefcase,
   Check,
   FileText,
   GraduationCap,
   Percent,
   Send,
-  Shield,
   ShieldCheck,
-  Trophy,
   Wallet,
-  Wrench,
   Zap,
 } from "lucide-react";
 
@@ -66,8 +64,6 @@ const SECTION_NAV = [
   { id: "section-gre", label: "GRE" },
   { id: "section-gmat", label: "GMAT" },
   { id: "section-proctoring", label: "Proctor" },
-  { id: "section-contests", label: "Contests" },
-  { id: "section-tools", label: "Tools" },
   { id: "section-research", label: "Services" },
 ] as const;
 
@@ -83,7 +79,6 @@ function HomePage() {
 
   const { isAdmin } = Route.useRouteContext();
   const catalog = usePublicCatalog();
-  const bundle = PRODUCTS.find((p) => p.category === "bundle");
   const sat = getProductsByCategory("sat").map((p) =>
     applyOverride(p, catalog.items),
   );
@@ -101,15 +96,13 @@ function HomePage() {
     ...catalog.sections.map((s) => ({ id: `section-${s.id}`, label: s.title })),
   ];
   const weekly = PRODUCTS.find((p) => p.id.includes("universal-proctor"));
-  const contests = getProductsByCategory("contests");
-  const tools = getProductsByCategory("tools");
 
   return (
     <Shell isAdmin={isAdmin}>
-      <div className="pb-16 pt-5 sm:pt-8">
+      <div className="pb-16 pt-4 sm:pt-6">
         <HeroSearch />
 
-        {/* Sleek horizontal jump navigation (mobile swipeable, desktop wrapped) */}
+        {/* Sleek horizontal jump navigation */}
         <nav
           aria-label="Exam sections"
           className="mx-auto mt-6 max-w-6xl px-4 sm:px-6"
@@ -130,7 +123,7 @@ function HomePage() {
           </div>
         </nav>
 
-        {/* Value pillars — compact executive grid */}
+        {/* Value pillars */}
         <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
@@ -151,8 +144,8 @@ function HomePage() {
               },
               {
                 icon: Wallet,
-                title: "macOS & Windows",
-                body: "Dedicated builds with direct download links on /activate",
+                title: "Instant HiddenMac download",
+                body: "Direct HiddenMac package + setup guide on every order",
               },
             ].map((item) => (
               <Card
@@ -177,8 +170,8 @@ function HomePage() {
           </div>
         </section>
 
-        {/* Compact Telegram & Score Vouches row */}
-        <div className="mx-auto mt-6 max-w-6xl space-y-5 px-4 sm:px-6">
+        {/* Telegram support banner */}
+        <div className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
           <Reveal>
             <a
               href={SUPPORT_TELEGRAM_URL}
@@ -216,13 +209,14 @@ function HomePage() {
 
         <div id="section-products" className="scroll-mt-24" />
 
-        {/* Exam pathways — clean multi-column card grids */}
+        {/* Exam pathways — compact side video when set + aligned cards */}
         <CatalogBlock
           id="section-sat"
           eyebrow="Exam pathway"
           title="SAT"
-          subtitle="Pro & Premium — dedicated macOS & Windows builds with instant auth key"
-          icon={GraduationCap}
+          subtitle="Pro & Premium — instant HiddenMac download + auth key"
+          logoSrc="/brands/orbit-real/sat.png"
+          logoBg="#18181b"
           products={sat}
           showcaseCategory="sat"
           billingLookup={(id) => {
@@ -235,8 +229,9 @@ function HomePage() {
           id="section-act"
           eyebrow="Exam pathway"
           title="ACT"
-          subtitle="Pro & Premium — distinct ACT builds per OS with instant auth key"
-          icon={BookOpen}
+          subtitle="Pro & Premium — instant HiddenMac download + auth key"
+          logoSrc="/brands/orbit/act.jpg"
+          logoBg="#ffffff"
           products={act}
           showcaseCategory="act"
           billingLookup={(id) => {
@@ -250,7 +245,8 @@ function HomePage() {
           eyebrow="Exam pathway"
           title="GRE"
           subtitle="Standard · Pro · Premium — complete Quant, Verbal & AWA suite"
-          icon={BookOpen}
+          logoSrc="/brands/orbit-real/ets.png"
+          logoBg="#0d3b4c"
           products={gre}
           showcaseCategory="gre"
           billingLookup={(id) => {
@@ -264,7 +260,8 @@ function HomePage() {
           eyebrow="Exam pathway"
           title="GMAT"
           subtitle="Standard · Pro · Premium — GMAT Focus Quant, Verbal & Data Insights"
-          icon={GraduationCap}
+          logoSrc="/brands/orbit-real/gmac.png"
+          logoBg="#ffffff"
           products={gmat}
           showcaseCategory="gmat"
           billingLookup={(id) => {
@@ -293,7 +290,7 @@ function HomePage() {
           />
         ))}
 
-        {/* Universal Proctor Plan — neat split executive card */}
+        {/* Universal Proctor Weekly Plan */}
         <Reveal>
           <section
             id="section-proctoring"
@@ -303,7 +300,8 @@ function HomePage() {
               eyebrow="Proctoring"
               title="Every proctor app, one weekly plan"
               subtitle="One active auth key covers LockDown Browser, Honorlock, Proctorio, Examplify & 30+ suites"
-              icon={Shield}
+              logoSrc="/hiddenmac-app-icon.png"
+              logoBg="#0f172a"
             />
             <div className="comic-panel overflow-hidden bg-surface">
               <div className="grid gap-0 lg:grid-cols-12">
@@ -355,45 +353,7 @@ function HomePage() {
           </section>
         </Reveal>
 
-        {bundle ? (
-          <Reveal>
-            <section
-              id="section-bundle"
-              className="mx-auto mt-14 scroll-mt-24 max-w-6xl px-4 sm:px-6"
-            >
-              <SectionHeading
-                eyebrow="Value pack"
-                title="Pro bundle"
-                subtitle="SAT + ACT + lockdown stack in one streamlined checkout"
-                icon={GraduationCap}
-              />
-              <ProductCard product={bundle} featured />
-            </section>
-          </Reveal>
-        ) : null}
-
-        <CatalogBlock
-          id="section-contests"
-          eyebrow="Olympiads"
-          title="Contests"
-          subtitle="USACO, AMC, AIME, IOI & major academic competitions"
-          icon={Trophy}
-          products={contests}
-          moreHref="/category/contests"
-          compact
-        />
-        <CatalogBlock
-          id="section-tools"
-          eyebrow="Extras"
-          title="Tools"
-          subtitle="Setup assistance, dry-runs, and specialized study utilities"
-          icon={Wrench}
-          products={tools}
-          moreHref="/category/tools"
-          compact
-        />
-
-        {/* Research & Internships — paired executive service cards */}
+        {/* Research & Internships */}
         <Reveal>
           <section
             id="section-research"
@@ -401,7 +361,7 @@ function HomePage() {
           >
             <SectionHeading
               eyebrow="Concierge services"
-              title="Research papers &amp; internships"
+              title="Research papers & internships"
               subtitle="Private progress portal included after checkout — track milestones and download deliverables"
               icon={Briefcase}
             />
@@ -458,7 +418,6 @@ function HomePage() {
           </section>
         </Reveal>
 
-        {/* Closing telegram CTA */}
         <div className="mx-auto mt-14 max-w-6xl px-4 text-center sm:px-6">
           <p className="text-sm text-fg-muted">
             Questions before checkout? Message us on Telegram{" "}
@@ -483,18 +442,34 @@ function SectionHeading({
   title,
   subtitle,
   icon: Icon,
+  logoSrc,
+  logoBg,
   moreHref,
 }: {
   eyebrow?: string;
   title: string;
   subtitle: string;
   icon?: React.ComponentType<{ className?: string }>;
+  logoSrc?: string;
+  logoBg?: string;
   moreHref?: string;
 }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-3.5">
       <div className="flex items-start gap-3">
-        {Icon ? (
+        {logoSrc ? (
+          <span
+            className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/80 p-1.5 shadow-sm"
+            style={{ backgroundColor: logoBg || "#ffffff" }}
+          >
+            <img
+              src={logoSrc}
+              alt={title}
+              className="h-full w-full object-contain"
+              loading="lazy"
+            />
+          </span>
+        ) : Icon ? (
           <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Icon className="h-5 w-5" />
           </span>
@@ -527,16 +502,14 @@ function SectionHeading({
 function ProductGridCard({
   product,
   billingLabel,
-  compact = false,
 }: {
   product: (typeof PRODUCTS)[number];
   billingLabel?: string;
-  compact?: boolean;
 }) {
   const tier = product.tier;
   const features = product.features
     .filter((f) => !/^everything in /i.test(f))
-    .slice(0, compact ? 3 : 5);
+    .slice(0, 5);
 
   return (
     <div
@@ -546,7 +519,7 @@ function ProductGridCard({
         tier === "premium" && "border-emerald-400/50 ring-1 ring-emerald-500/15",
       )}
     >
-      <div className={cn("flex flex-1 flex-col", compact ? "p-4 sm:p-5" : "p-5 sm:p-6")}>
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
@@ -627,9 +600,10 @@ function CatalogBlock({
   products,
   moreHref,
   icon,
+  logoSrc,
+  logoBg,
   showcaseCategory,
   billingLookup,
-  compact = false,
 }: {
   id?: string;
   eyebrow?: string;
@@ -638,13 +612,19 @@ function CatalogBlock({
   products: (typeof PRODUCTS)[number][];
   moreHref?: string;
   icon?: React.ComponentType<{ className?: string }>;
+  logoSrc?: string;
+  logoBg?: string;
   showcaseCategory?: string;
   billingLookup?: (productId: string) => string;
-  compact?: boolean;
 }) {
+  const hasVideo = useCategoryHasShowcaseVideo(showcaseCategory);
   if (!products.length) return null;
-  const gridCols =
-    products.length === 1
+
+  const gridCols = hasVideo
+    ? products.length === 1
+      ? "grid-cols-1"
+      : "grid-cols-1 sm:grid-cols-2"
+    : products.length === 1
       ? "grid-cols-1"
       : products.length === 2
         ? "grid-cols-1 md:grid-cols-2"
@@ -661,25 +641,37 @@ function CatalogBlock({
           title={title}
           subtitle={subtitle}
           icon={icon}
+          logoSrc={logoSrc}
+          logoBg={logoBg}
           moreHref={moreHref}
         />
-        <div className="space-y-5">
-          {showcaseCategory ? (
-            <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+        {hasVideo && showcaseCategory ? (
+          <div className="grid items-start gap-5 lg:grid-cols-12">
+            {/* Compact side demo video — fits cleanly on the side on desktop, compact on mobile */}
+            <div className="mx-auto w-full max-w-md lg:sticky lg:top-24 lg:col-span-4 lg:mx-0 lg:max-w-none">
               <CategoryShowcaseVideo category={showcaseCategory} />
             </div>
-          ) : null}
+            <div className={cn("grid gap-4 lg:col-span-8", gridCols)}>
+              {products.map((p) => (
+                <ProductGridCard
+                  key={p.id}
+                  product={p}
+                  billingLabel={billingLookup ? billingLookup(p.id) : undefined}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
           <div className={cn("grid gap-4", gridCols)}>
             {products.map((p) => (
               <ProductGridCard
                 key={p.id}
                 product={p}
-                compact={compact}
                 billingLabel={billingLookup ? billingLookup(p.id) : undefined}
               />
             ))}
           </div>
-        </div>
+        )}
       </section>
     </Reveal>
   );

@@ -17,10 +17,13 @@ export const MAC_APP_SCOPE = "macos-app";
 export const MAC_APP_FILE = "HiddenMac.zip";
 
 export const MAC_APP_INSTRUCTIONS = [
-  "Unzip the download. The app must be named HiddenMac.app — not HiddenMac (1).app or any other name.",
-  "Open HiddenMac and enter your auth key first.",
-  "If macOS says it cannot verify the app is free of malware: open System Settings, then Privacy & Security, scroll to the bottom, and click Allow Anyway.",
-  "If the app will not open: open Terminal and paste the command below. The app name must be HiddenMac.",
+  "Unzip it and Run the HiddenMac App inside",
+  "1. If it says that it cannot verify the app is free of malware do the following :",
+  "go to settings > privacy&security",
+  "scroll ALL the way down and click on allow anyways",
+  "2. if it says that the app CANNOT be opened then open Terminal and just paste the following command",
+  "make sure the HiddenMac app is named HiddenMac (not HiddenMac 1 or 2) just HiddenMac",
+  "then paste this :",
 ].join("\n\n");
 
 export const MAC_APP_STEPS =
@@ -266,7 +269,7 @@ async function ensureDeliveryExtraColumns(): Promise<void> {
 }
 
 export const HIDDENMAC_DRIVE_URL =
-  "https://drive.google.com/file/d/1Eyav5fHCRMHrfobAood79aCwtIQiZeMP/view?usp=sharing";
+  "https://drive.google.com/file/d/1nBSvFrl65NTk_xiwSIZ8zFz13c-xcr5U/view?usp=sharing";
 
 const MAC_DRIVE_SCOPES: Array<{
   scopeKey: string;
@@ -275,25 +278,42 @@ const MAC_DRIVE_SCOPES: Array<{
   tier: string | null;
   os: string | null;
 }> = [
-  { scopeKey: "macos-app", label: "HiddenMac · macOS", category: "proctor", tier: null, os: "macos" },
-  { scopeKey: "sat-pro-macos", label: "SAT Pro · macOS", category: "sat", tier: "pro", os: "macos" },
-  { scopeKey: "sat-premium-macos", label: "SAT Premium · macOS", category: "sat", tier: "premium", os: "macos" },
-  { scopeKey: "sat-all-macos", label: "All SAT · macOS", category: "sat", tier: "all", os: "macos" },
-  { scopeKey: "sat-all-all", label: "SAT · all packages", category: "sat", tier: "all", os: null },
-  { scopeKey: "act-pro-macos", label: "ACT Pro · macOS", category: "act", tier: "pro", os: "macos" },
-  { scopeKey: "act-premium-macos", label: "ACT Premium · macOS", category: "act", tier: "premium", os: "macos" },
-  { scopeKey: "act-all-macos", label: "All ACT · macOS", category: "act", tier: "all", os: "macos" },
-  { scopeKey: "act-all-all", label: "ACT · all packages", category: "act", tier: "all", os: null },
-  { scopeKey: "gre-pro-macos", label: "GRE Pro · macOS", category: "gre", tier: "pro", os: "macos" },
-  { scopeKey: "gre-premium-macos", label: "GRE Premium · macOS", category: "gre", tier: "premium", os: "macos" },
-  { scopeKey: "gre-all-macos", label: "All GRE · macOS", category: "gre", tier: "all", os: "macos" },
-  { scopeKey: "gre-all-all", label: "GRE · all packages", category: "gre", tier: "all", os: null },
-  { scopeKey: "gmat-pro-macos", label: "GMAT Pro · macOS", category: "gmat", tier: "pro", os: "macos" },
-  { scopeKey: "gmat-premium-macos", label: "GMAT Premium · macOS", category: "gmat", tier: "premium", os: "macos" },
-  { scopeKey: "gmat-all-macos", label: "All GMAT · macOS", category: "gmat", tier: "all", os: "macos" },
-  { scopeKey: "gmat-all-all", label: "GMAT · all packages", category: "gmat", tier: "all", os: null },
-  { scopeKey: "proctor-universal", label: "Proctor · all tools", category: "proctor", tier: null, os: null },
-  { scopeKey: "proctor-universal-macos", label: "Proctor · macOS", category: "proctor", tier: null, os: "macos" },
+  { scopeKey: "macos-app", label: "HiddenMac · Universal App", category: "proctor", tier: null, os: "macos" },
+  { scopeKey: "sat-pro-macos", label: "SAT Pro · HiddenMac", category: "sat", tier: "pro", os: "macos" },
+  { scopeKey: "sat-pro-windows", label: "SAT Pro · HiddenMac", category: "sat", tier: "pro", os: "windows" },
+  { scopeKey: "sat-premium-macos", label: "SAT Premium · HiddenMac", category: "sat", tier: "premium", os: "macos" },
+  { scopeKey: "sat-premium-windows", label: "SAT Premium · HiddenMac", category: "sat", tier: "premium", os: "windows" },
+  { scopeKey: "sat-all-macos", label: "All SAT · HiddenMac", category: "sat", tier: "all", os: "macos" },
+  { scopeKey: "sat-all-windows", label: "All SAT · HiddenMac", category: "sat", tier: "all", os: "windows" },
+  { scopeKey: "sat-all-all", label: "SAT · HiddenMac", category: "sat", tier: "all", os: null },
+  { scopeKey: "act-pro-macos", label: "ACT Pro · HiddenMac", category: "act", tier: "pro", os: "macos" },
+  { scopeKey: "act-pro-windows", label: "ACT Pro · HiddenMac", category: "act", tier: "pro", os: "windows" },
+  { scopeKey: "act-premium-macos", label: "ACT Premium · HiddenMac", category: "act", tier: "premium", os: "macos" },
+  { scopeKey: "act-premium-windows", label: "ACT Premium · HiddenMac", category: "act", tier: "premium", os: "windows" },
+  { scopeKey: "act-all-macos", label: "All ACT · HiddenMac", category: "act", tier: "all", os: "macos" },
+  { scopeKey: "act-all-windows", label: "All ACT · HiddenMac", category: "act", tier: "all", os: "windows" },
+  { scopeKey: "act-all-all", label: "ACT · HiddenMac", category: "act", tier: "all", os: null },
+  { scopeKey: "gre-standard-macos", label: "GRE Standard · HiddenMac", category: "gre", tier: "standard", os: "macos" },
+  { scopeKey: "gre-standard-windows", label: "GRE Standard · HiddenMac", category: "gre", tier: "standard", os: "windows" },
+  { scopeKey: "gre-pro-macos", label: "GRE Pro · HiddenMac", category: "gre", tier: "pro", os: "macos" },
+  { scopeKey: "gre-pro-windows", label: "GRE Pro · HiddenMac", category: "gre", tier: "pro", os: "windows" },
+  { scopeKey: "gre-premium-macos", label: "GRE Premium · HiddenMac", category: "gre", tier: "premium", os: "macos" },
+  { scopeKey: "gre-premium-windows", label: "GRE Premium · HiddenMac", category: "gre", tier: "premium", os: "windows" },
+  { scopeKey: "gre-all-macos", label: "All GRE · HiddenMac", category: "gre", tier: "all", os: "macos" },
+  { scopeKey: "gre-all-windows", label: "All GRE · HiddenMac", category: "gre", tier: "all", os: "windows" },
+  { scopeKey: "gre-all-all", label: "GRE · HiddenMac", category: "gre", tier: "all", os: null },
+  { scopeKey: "gmat-standard-macos", label: "GMAT Standard · HiddenMac", category: "gmat", tier: "standard", os: "macos" },
+  { scopeKey: "gmat-standard-windows", label: "GMAT Standard · HiddenMac", category: "gmat", tier: "standard", os: "windows" },
+  { scopeKey: "gmat-pro-macos", label: "GMAT Pro · HiddenMac", category: "gmat", tier: "pro", os: "macos" },
+  { scopeKey: "gmat-pro-windows", label: "GMAT Pro · HiddenMac", category: "gmat", tier: "pro", os: "windows" },
+  { scopeKey: "gmat-premium-macos", label: "GMAT Premium · HiddenMac", category: "gmat", tier: "premium", os: "macos" },
+  { scopeKey: "gmat-premium-windows", label: "GMAT Premium · HiddenMac", category: "gmat", tier: "premium", os: "windows" },
+  { scopeKey: "gmat-all-macos", label: "All GMAT · HiddenMac", category: "gmat", tier: "all", os: "macos" },
+  { scopeKey: "gmat-all-windows", label: "All GMAT · HiddenMac", category: "gmat", tier: "all", os: "windows" },
+  { scopeKey: "gmat-all-all", label: "GMAT · HiddenMac", category: "gmat", tier: "all", os: null },
+  { scopeKey: "proctor-universal", label: "Proctor · HiddenMac", category: "proctor", tier: null, os: null },
+  { scopeKey: "proctor-universal-macos", label: "Proctor · HiddenMac", category: "proctor", tier: null, os: "macos" },
+  { scopeKey: "proctor-universal-windows", label: "Proctor · HiddenMac", category: "proctor", tier: null, os: "windows" },
 ];
 
 export async function ensureDefaultMacApp(): Promise<void> {
@@ -306,20 +326,16 @@ export async function ensureDefaultMacApp(): Promise<void> {
       file_url = ${link},
       external_url = ${link},
       file_data = NULL,
-      file_name = 'HiddenMac',
+      file_name = 'HiddenMac.zip',
       file_mime = NULL,
-      instructions = COALESCE(instructions, ${MAC_APP_INSTRUCTIONS}),
-      steps = COALESCE(steps, ${MAC_APP_STEPS}),
+      message = 'Download HiddenMac below, unzip it, and enter your auth key.',
+      instructions = ${MAC_APP_INSTRUCTIONS},
+      steps = ${MAC_APP_STEPS},
       updated_at = now()
-    WHERE lower(coalesce(file_name, '')) LIKE '%bluebook%'
-       OR lower(coalesce(file_url, '')) LIKE '%bluebook%'
-       OR lower(coalesce(external_url, '')) LIKE '%bluebook%'
-       OR lower(coalesce(os, '')) = 'macos'
-       OR scope_key LIKE '%-macos'
-       OR scope_key = 'macos-app'
-       OR scope_key IN (
-         'sat-all-all', 'act-all-all', 'gre-all-all', 'gmat-all-all', 'proctor-universal'
-       )
+    WHERE file_url IS DISTINCT FROM ${link}
+       OR external_url IS DISTINCT FROM ${link}
+       OR instructions IS DISTINCT FROM ${MAC_APP_INSTRUCTIONS}
+       OR steps IS DISTINCT FROM ${MAC_APP_STEPS}
   `;
   for (const item of MAC_DRIVE_SCOPES) {
     const existing = (await sql`
@@ -334,10 +350,10 @@ export async function ensureDefaultMacApp(): Promise<void> {
       os: item.os,
       fileUrl: link,
       externalUrl: link,
-      message: "Download unlocks after payment. Open HiddenMac and enter your auth key.",
+      message: "Download HiddenMac below, unzip it, and enter your auth key.",
       instructions: MAC_APP_INSTRUCTIONS,
       steps: MAC_APP_STEPS,
-      fileName: "HiddenMac",
+      fileName: "HiddenMac.zip",
       clearFileBlob: true,
     });
   }
@@ -572,7 +588,8 @@ export async function resolveDeliveryAssets(opts: {
       .filter((x) => x.score > 0 && hasDownload(x.a))
       .sort((a, b) => b.score - a.score);
     if (scored.length) return [scored[0]!.a];
-    return [];
+    const fallback = all.find((a) => a.scopeKey === MAC_APP_SCOPE && hasDownload(a)) || all.find(hasDownload);
+    return fallback ? [fallback] : [];
   }
 
   const scored = all
@@ -591,8 +608,12 @@ export async function resolveDeliveryAssets(opts: {
     .filter((x) => x.score > 0 && hasDownload(x.a))
     .sort((a, b) => b.score - a.score);
 
-  if (!scored.length) return [];
-  return [scored[0]!.a];
+  if (scored.length) return [scored[0]!.a];
+  const universalFallback =
+    all.find((a) => a.scopeKey === MAC_APP_SCOPE && hasDownload(a)) ||
+    all.find((a) => a.scopeKey === "proctor-universal" && hasDownload(a)) ||
+    all.find(hasDownload);
+  return universalFallback ? [universalFallback] : [];
 }
 
 /** Resolve delivery for both macOS and Windows (activate UI can offer both). */

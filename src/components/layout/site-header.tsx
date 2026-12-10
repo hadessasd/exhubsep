@@ -10,8 +10,6 @@ import {
   Package,
   FileText,
   Briefcase,
-  Trophy,
-  Wrench,
   Send,
   ChevronDown,
 } from "lucide-react";
@@ -37,13 +35,6 @@ type PathItem = {
   icon: typeof FileText;
 };
 
-type ExtraCat = {
-  kind: "cat";
-  cat: "contests" | "tools";
-  label: string;
-  icon: typeof Trophy;
-};
-
 /** Primary exam pathways — always visible on desktop */
 const PRIMARY: CatItem[] = [
   { kind: "cat", cat: "sat", label: "SAT", icon: GraduationCap },
@@ -54,9 +45,7 @@ const PRIMARY: CatItem[] = [
 ];
 
 /** Secondary links — desktop “More” + full mobile list */
-const MORE: Array<PathItem | ExtraCat> = [
-  { kind: "cat", cat: "contests", label: "Contests", icon: Trophy },
-  { kind: "cat", cat: "tools", label: "Tools", icon: Wrench },
+const MORE: PathItem[] = [
   { kind: "path", to: "/research", label: "Research", icon: FileText },
   { kind: "path", to: "/internships", label: "Internships", icon: Briefcase },
   { kind: "path", to: "/blog", label: "Blog", icon: FileText },
@@ -193,32 +182,18 @@ export function SiteHeader({ isAdmin: _unused = false }: { isAdmin?: boolean }) 
                 role="menu"
                 className="absolute left-1/2 top-full z-50 mt-2 w-52 -translate-x-1/2 rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
               >
-                {MORE.map((item) =>
-                  item.kind === "cat" ? (
-                    <Link
-                      key={item.cat}
-                      to="/category/$cat"
-                      params={{ cat: item.cat }}
-                      role="menuitem"
-                      onClick={() => setMoreOpen(false)}
-                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-fg hover:bg-primary-soft hover:text-primary"
-                    >
-                      <item.icon className="h-4 w-4 text-primary" />
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      role="menuitem"
-                      onClick={() => setMoreOpen(false)}
-                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-fg hover:bg-primary-soft hover:text-primary"
-                    >
-                      <item.icon className="h-4 w-4 text-primary" />
-                      {item.label}
-                    </Link>
-                  ),
-                )}
+                {MORE.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    role="menuitem"
+                    onClick={() => setMoreOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-fg hover:bg-primary-soft hover:text-primary"
+                  >
+                    <item.icon className="h-4 w-4 text-primary" />
+                    {item.label}
+                  </Link>
+                ))}
               </div>
             ) : null}
           </div>
@@ -308,30 +283,17 @@ export function SiteHeader({ isAdmin: _unused = false }: { isAdmin?: boolean }) 
               <p className="mt-2 px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
                 More
               </p>
-              {MORE.map((item) =>
-                item.kind === "cat" ? (
-                  <Link
-                    key={item.cat}
-                    to="/category/$cat"
-                    params={{ cat: item.cat }}
-                    onClick={closeMobile}
-                    className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-fg hover:bg-primary-soft"
-                  >
-                    <item.icon className="h-4 w-4 text-primary" />
-                    {item.label}
-                  </Link>
-                ) : (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={closeMobile}
-                    className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-fg hover:bg-primary-soft"
-                  >
-                    <item.icon className="h-4 w-4 text-primary" />
-                    {item.label}
-                  </Link>
-                ),
-              )}
+              {MORE.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={closeMobile}
+                  className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-fg hover:bg-primary-soft"
+                >
+                  <item.icon className="h-4 w-4 text-primary" />
+                  {item.label}
+                </Link>
+              ))}
 
               <div className="mt-3 space-y-1 border-t border-border pt-3">
                 <a

@@ -16,9 +16,9 @@ export function SiteFooter() {
             </span>
           </div>
           <p className="max-w-md text-sm leading-relaxed text-fg-muted">
-            Premium exam prep pathways for SAT, ACT, proctored assessments,
-            contests (USACO & more), research quotes, and internship matching.
-            Secure checkout via crypto gift cards or on-chain BTC, SOL, and ETH.
+            Exam pathways for SAT, ACT, GRE, GMAT, proctored assessments,
+            research papers, and internship matching — powered by HiddenMac with
+            instant auth key activation.
           </p>
           <p className="mt-3 text-xs text-muted">
             Support 24/7 · live chat on site · Discord @{SUPPORT_DISCORD} ·{" "}
@@ -48,28 +48,28 @@ export function SiteFooter() {
             <li>
               <Link
                 to="/category/$cat"
+                params={{ cat: "gre" }}
+                className="hover:text-primary"
+              >
+                GRE tiers
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/category/$cat"
+                params={{ cat: "gmat" }}
+                className="hover:text-primary"
+              >
+                GMAT tiers
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/category/$cat"
                 params={{ cat: "proctoring" }}
                 className="hover:text-primary"
               >
-                Proctor & lockdown
-              </Link>
-            </li>
-            <li>
-              <Link
-                to="/category/$cat"
-                params={{ cat: "contests" }}
-                className="hover:text-primary"
-              >
-                Contests & olympiads
-              </Link>
-            </li>
-            <li>
-              <Link
-                to="/category/$cat"
-                params={{ cat: "tools" }}
-                className="hover:text-primary"
-              >
-                Extra tools
+                Proctor &amp; lockdown
               </Link>
             </li>
           </ul>

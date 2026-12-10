@@ -42,6 +42,38 @@ async function loadVideos(): Promise<PublicVideo[]> {
   return cachePromise;
 }
 
+/** Hook so parent layout knows whether a category has a showcase video before rendering a side column. */
+export function useCategoryHasShowcaseVideo(category?: string): boolean {
+  const [videos, setVideos] = useState<PublicVideo[]>(cache || []);
+  const [ready, setReady] = useState(Boolean(cache));
+
+  useEffect(() => {
+    if (!category) return;
+    let cancelled = false;
+    void loadVideos().then((list) => {
+      if (!cancelled) {
+        setVideos(list);
+        setReady(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [category]);
+
+  if (!category || !ready) return false;
+  const video =
+    videos.find((v) => v.category.toLowerCase() === category.toLowerCase()) ||
+    null;
+  if (!video) return false;
+  const playback = parseShowcasePlayback({
+    externalUrl: video.externalUrl,
+    filePath: video.filePath,
+    hasFileBlob: video.hasFileBlob,
+  });
+  return playback.kind !== "none";
+}
+
 /**
  * Live showcase player for a homepage category section.
  * Uses object-fit: contain (letterbox, no crop). Hidden when unset.
@@ -130,17 +162,18 @@ export function CategoryShowcaseVideo({
       ref={wrapRef}
       data-showcase=""
       className={cn(
-        "category-video-frame overflow-hidden rounded-xl border-2 border-border-strong bg-[#140e0a]",
+        "category-video-frame overflow-hidden rounded-2xl border border-border bg-slate-950",
         className,
       )}
     >
       {/* Fixed 16:9 frame; media uses object-contain so uploads aren’t cropped */}
-      <div className="relative flex aspect-video w-full items-center justify-center bg-[#140e0a]">
+      <div className="relative flex aspect-video w-full items-center justify-center bg-slate-950">
         <span
-          className="comic-sticker absolute left-2 top-2 z-10 sm:left-3 sm:top-3"
+          className="absolute left-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur"
           aria-hidden
         >
-          LIVE
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          Demo
         </span>
         {playback.kind === "youtube" || playback.kind === "vimeo" ? (
           <iframe
