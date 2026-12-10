@@ -10,7 +10,6 @@ type HubConfig = {
   category: string;
   src: string;
   color: string;
-  glow: string;
   ring: PlatformRing;
   orbitRadius: number;
   baseAngle: number;
@@ -23,102 +22,98 @@ type HubConfig = {
   escapeFreq: number;
 };
 
+// 7 flagship exam & proctoring platforms with razor-sharp vector SVG marks
 const HUB_CONFIGS: HubConfig[] = [
-  // Inner flagship orbit (4 high-visibility exam & primary lockdown hubs)
+  // Inner flagship ring — 3 primary exam/lockdown targets spaced cleanly 120° apart
   {
     id: "sat",
     name: "SAT Bluebook",
     shortName: "SAT",
     category: "Digital Exam Suite",
-    src: "/brands/orbit/sat.jpg",
-    color: "#3b82f6",
-    glow: "rgba(59, 130, 246, 0.55)",
+    src: "/brands/orbit/sat.svg",
+    color: "#2563eb",
     ring: "inner",
-    orbitRadius: 176,
-    baseAngle: 0.38,
-    orbitSpeed: 0.0021,
+    orbitRadius: 152,
+    baseAngle: 0.42,
+    orbitSpeed: 0.0022,
     hubRadius: 31,
-    satCount: 3,
+    satCount: 2,
     satRadius: 43,
-    satSpeed: 0.015,
+    satSpeed: 0.016,
     escapePhase: 0.4,
-    escapeFreq: 0.52,
+    escapeFreq: 0.54,
   },
   {
     id: "act",
     name: "ACT Testing",
     shortName: "ACT",
     category: "Digital Exam Suite",
-    src: "/brands/orbit/act.jpg",
-    color: "#ef4444",
-    glow: "rgba(239, 68, 68, 0.52)",
+    src: "/brands/orbit/act.svg",
+    color: "#e11d48",
     ring: "inner",
-    orbitRadius: 176,
-    baseAngle: 1.95,
-    orbitSpeed: 0.0021,
+    orbitRadius: 152,
+    baseAngle: 2.51,
+    orbitSpeed: 0.0022,
     hubRadius: 31,
-    satCount: 3,
+    satCount: 2,
     satRadius: 43,
-    satSpeed: -0.014,
-    escapePhase: 2.1,
-    escapeFreq: 0.49,
+    satSpeed: -0.015,
+    escapePhase: 2.2,
+    escapeFreq: 0.5,
   },
   {
     id: "respondus",
     name: "Respondus LockDown",
-    shortName: "Respondus",
+    shortName: "LockDown",
     category: "Lockdown Browser",
-    src: "/brands/orbit/respondus.jpg",
-    color: "#f59e0b",
-    glow: "rgba(245, 158, 11, 0.52)",
+    src: "/brands/orbit/respondus.svg",
+    color: "#dc2626",
     ring: "inner",
-    orbitRadius: 176,
-    baseAngle: 3.52,
-    orbitSpeed: 0.0021,
+    orbitRadius: 152,
+    baseAngle: 4.61,
+    orbitSpeed: 0.0022,
     hubRadius: 30,
-    satCount: 3,
+    satCount: 2,
     satRadius: 42,
-    satSpeed: 0.013,
-    escapePhase: 3.9,
-    escapeFreq: 0.54,
+    satSpeed: 0.014,
+    escapePhase: 4.1,
+    escapeFreq: 0.52,
   },
+  // Outer proctor ring — 4 proctoring & exam suites spaced 90° apart
   {
     id: "honorlock",
     name: "Honorlock",
     shortName: "Honorlock",
     category: "Proctoring Suite",
-    src: "/brands/orbit/honorlock.jpg",
-    color: "#a855f7",
-    glow: "rgba(168, 85, 247, 0.55)",
-    ring: "inner",
-    orbitRadius: 176,
-    baseAngle: 5.09,
-    orbitSpeed: 0.0021,
-    hubRadius: 30,
-    satCount: 3,
-    satRadius: 42,
-    satSpeed: -0.015,
-    escapePhase: 5.2,
-    escapeFreq: 0.5,
+    src: "/brands/orbit/honorlock.svg",
+    color: "#2563eb",
+    ring: "outer",
+    orbitRadius: 244,
+    baseAngle: 0.88,
+    orbitSpeed: -0.00135,
+    hubRadius: 28,
+    satCount: 2,
+    satRadius: 39,
+    satSpeed: -0.014,
+    escapePhase: 1.0,
+    escapeFreq: 0.46,
   },
-  // Outer constellation orbit (4 proctor & certification platforms)
   {
     id: "proctorio",
     name: "Proctorio",
     shortName: "Proctorio",
     category: "Proctoring Suite",
-    src: "/brands/orbit/proctorio.jpg",
-    color: "#84cc16",
-    glow: "rgba(132, 204, 22, 0.5)",
+    src: "/brands/orbit/proctorio.svg",
+    color: "#65a30d",
     ring: "outer",
-    orbitRadius: 294,
-    baseAngle: 0.78,
-    orbitSpeed: -0.00125,
+    orbitRadius: 244,
+    baseAngle: 2.45,
+    orbitSpeed: -0.00135,
     hubRadius: 28,
     satCount: 2,
     satRadius: 39,
-    satSpeed: 0.012,
-    escapePhase: 1.1,
+    satSpeed: 0.013,
+    escapePhase: 2.8,
     escapeFreq: 0.44,
   },
   {
@@ -126,57 +121,36 @@ const HUB_CONFIGS: HubConfig[] = [
     name: "Examplify",
     shortName: "Examplify",
     category: "ExamSoft Isolation",
-    src: "/brands/orbit/examplify.jpg",
-    color: "#0ea5e9",
-    glow: "rgba(14, 165, 233, 0.52)",
+    src: "/brands/orbit/examplify.svg",
+    color: "#0284c7",
     ring: "outer",
-    orbitRadius: 294,
-    baseAngle: 2.35,
-    orbitSpeed: -0.00125,
+    orbitRadius: 244,
+    baseAngle: 4.02,
+    orbitSpeed: -0.00135,
     hubRadius: 28,
     satCount: 2,
     satRadius: 39,
-    satSpeed: -0.013,
-    escapePhase: 2.8,
-    escapeFreq: 0.47,
+    satSpeed: -0.012,
+    escapePhase: 4.5,
+    escapeFreq: 0.48,
   },
   {
     id: "seb",
     name: "Safe Exam Browser",
     shortName: "Safe Exam",
     category: "Lockdown Browser",
-    src: "/brands/orbit/seb.jpg",
-    color: "#fb923c",
-    glow: "rgba(251, 146, 60, 0.52)",
+    src: "/brands/orbit/seb.svg",
+    color: "#ea580c",
     ring: "outer",
-    orbitRadius: 294,
-    baseAngle: 3.92,
-    orbitSpeed: -0.00125,
+    orbitRadius: 244,
+    baseAngle: 5.59,
+    orbitSpeed: -0.00135,
     hubRadius: 28,
     satCount: 2,
     satRadius: 39,
-    satSpeed: 0.014,
-    escapePhase: 4.5,
-    escapeFreq: 0.46,
-  },
-  {
-    id: "microsoft",
-    name: "Microsoft / OnVUE",
-    shortName: "Microsoft",
-    category: "Certification Suite",
-    src: "/brands/orbit/microsoft.jpg",
-    color: "#38bdf8",
-    glow: "rgba(56, 189, 248, 0.52)",
-    ring: "outer",
-    orbitRadius: 294,
-    baseAngle: 5.5,
-    orbitSpeed: -0.00125,
-    hubRadius: 28,
-    satCount: 2,
-    satRadius: 39,
-    satSpeed: -0.012,
-    escapePhase: 6.0,
-    escapeFreq: 0.43,
+    satSpeed: 0.015,
+    escapePhase: 5.9,
+    escapeFreq: 0.45,
   },
 ];
 
@@ -200,8 +174,6 @@ type HubState = HubConfig & {
   angularLag: number;
   eyeletX: number;
   eyeletY: number;
-  hookInwardX: number;
-  hookInwardY: number;
   anchorX: number;
   anchorY: number;
   ctrlX: number;
@@ -221,14 +193,6 @@ type CoreRipple = {
   color: string;
 };
 
-type AmbientStar = {
-  nx: number;
-  ny: number;
-  r: number;
-  phase: number;
-  speed: number;
-};
-
 type TooltipInfo = {
   id: string;
   name: string;
@@ -243,9 +207,9 @@ const CORE_COLLAR_R = 54;
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace("#", "");
-  const r = parseInt(clean.slice(0, 2), 16) || 99;
-  const g = parseInt(clean.slice(2, 4), 16) || 102;
-  const b = parseInt(clean.slice(4, 6), 16) || 241;
+  const r = parseInt(clean.slice(0, 2), 16) || 79;
+  const g = parseInt(clean.slice(2, 4), 16) || 70;
+  const b = parseInt(clean.slice(4, 6), 16) || 229;
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
@@ -296,12 +260,12 @@ export function HiddenMacStage() {
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-    let width = 960;
-    let height = 560;
+    let width = 640;
+    let height = 480;
     let dpr = 1;
     let sceneScale = 1;
-    let centerX = 480;
-    let centerY = 285;
+    let centerX = 320;
+    let centerY = 240;
     let isMobile = false;
 
     let animId = 0;
@@ -323,23 +287,10 @@ export function HiddenMacStage() {
     const pulses: EnergyPulse[] = [];
     const ripples: CoreRipple[] = [];
 
-    // Deterministic ambient micro-stars for deep technical backdrop
-    const stars: AmbientStar[] = Array.from({ length: 42 }, (_, idx) => {
-      const seed = (idx + 1) * 9301 + 49297;
-      const nx = ((seed % 997) / 997);
-      const ny = (((seed * 7) % 991) / 991);
-      return {
-        nx,
-        ny,
-        r: 0.6 + ((idx * 17) % 10) * 0.11,
-        phase: idx * 0.73,
-        speed: 0.6 + ((idx * 13) % 7) * 0.18,
-      };
-    });
-
+    // Real HiddenMac macOS app icon (extracted from AppIcon.icns)
     const coreImg = new Image();
     let coreImgLoaded = false;
-    coreImg.src = "/hiddenmac-mark.jpg";
+    coreImg.src = "/hiddenmac-app-icon.png";
     coreImg.onload = () => {
       coreImgLoaded = true;
     };
@@ -351,8 +302,8 @@ export function HiddenMacStage() {
       satellites: Array.from({ length: cfg.satCount }, (_, i) => ({
         angle: (Math.PI * 2 * i) / cfg.satCount + cfg.baseAngle * 0.7,
         speed: cfg.satSpeed * (0.85 + (i % 3) * 0.18),
-        radiusOffset: i % 2 === 0 ? 0 : 4,
-        size: i % 2 === 0 ? 2.7 : 2.1,
+        radiusOffset: i % 2 === 0 ? 0 : 3.5,
+        size: i % 2 === 0 ? 2.5 : 1.9,
       })),
       screenX: 0,
       screenY: 0,
@@ -363,8 +314,6 @@ export function HiddenMacStage() {
       angularLag: 0,
       eyeletX: 0,
       eyeletY: 0,
-      hookInwardX: 0,
-      hookInwardY: 0,
       anchorX: 0,
       anchorY: 0,
       ctrlX: 0,
@@ -386,7 +335,7 @@ export function HiddenMacStage() {
           pulses.push({
             hubId: target.id,
             t: 0,
-            speed: 0.022,
+            speed: 0.024,
             color: target.color,
           });
           return;
@@ -397,10 +346,10 @@ export function HiddenMacStage() {
           pulses.push({
             hubId: h.id,
             t: 0,
-            speed: 0.018 + (i % 3) * 0.003,
+            speed: 0.019 + (i % 3) * 0.003,
             color: h.color,
           });
-        }, i * 75);
+        }, i * 70);
       });
     }
 
@@ -409,19 +358,19 @@ export function HiddenMacStage() {
     function resize() {
       const rect = container.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = Math.max(300, Math.floor(rect.width));
-      height = Math.max(380, Math.floor(rect.height));
-      isMobile = width < 640;
+      width = Math.max(290, Math.floor(rect.width));
+      height = Math.max(360, Math.floor(rect.height));
+      isMobile = width < 520;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Fit outer orbit (294 * 2 + badges ~ 680px wide) comfortably inside any screen
-      const fitX = (width - (isMobile ? 46 : 96)) / 650;
-      const fitY = (height - (isMobile ? 120 : 110)) / 360;
-      sceneScale = Math.max(0.42, Math.min(1.16, Math.min(fitX, fitY)));
+      // Keep outer orbit (244 * 2 + medallions) 100% visible with generous breathing room
+      const fitX = (width - (isMobile ? 42 : 68)) / 560;
+      const fitY = (height - (isMobile ? 84 : 88)) / 340;
+      sceneScale = Math.max(0.46, Math.min(1.12, Math.min(fitX, fitY)));
     }
 
     function projectOrbit(
@@ -444,14 +393,13 @@ export function HiddenMacStage() {
     }
 
     function computeGentleResistance(hub: HubState, t: number, isHovered: boolean) {
-      // Smooth periodic outward tug countered cleanly by the hooked tether
       const waveA = Math.sin(t * hub.escapeFreq + hub.escapePhase);
-      const waveB = Math.sin(t * hub.escapeFreq * 1.65 + hub.escapePhase * 1.4);
-      const raw = Math.max(0, waveA * 0.65 + waveB * 0.35 - 0.12);
+      const waveB = Math.sin(t * hub.escapeFreq * 1.6 + hub.escapePhase * 1.3);
+      const raw = Math.max(0, waveA * 0.65 + waveB * 0.35 - 0.14);
       let strain = Math.min(1, raw * 1.15);
       if (isHovered) strain = Math.max(strain, 0.72);
-      const pullOut = strain * (hub.ring === "inner" ? 9.5 : 13.5);
-      const angularLag = strain * 0.032 * (hub.orbitSpeed >= 0 ? -1 : 1);
+      const pullOut = strain * (hub.ring === "inner" ? 8.5 : 12);
+      const angularLag = strain * 0.03 * (hub.orbitSpeed >= 0 ? -1 : 1);
       return { strain, pullOut, angularLag };
     }
 
@@ -476,10 +424,10 @@ export function HiddenMacStage() {
       hub.screenY = pos.y;
       hub.depth = pos.depth;
       const depthNorm = (pos.depth + 1) * 0.5;
-      const baseDepthScale = 0.78 + depthNorm * 0.34;
+      const baseDepthScale = 0.8 + depthNorm * 0.32;
       hub.scale = baseDepthScale * sceneScale * (isFocused ? 1.1 : 1);
 
-      // Anchor pin on 3D core collar ring
+      // Anchor pin on 3D titanium core collar ring
       const collarPos = projectOrbit(
         CORE_COLLAR_R * sceneScale,
         effectiveAngle,
@@ -491,126 +439,116 @@ export function HiddenMacStage() {
       hub.anchorX = collarPos.x;
       hub.anchorY = collarPos.y;
 
-      // Welded eyelet mounted on inner edge of logo medallion facing the core
+      // Welded eyelet on inner rim of logo medallion facing core
       const dx = hub.anchorX - hub.screenX;
       const dy = hub.anchorY - hub.screenY;
       const dist = Math.hypot(dx, dy) || 1;
       const ix = dx / dist;
       const iy = dy / dist;
-      hub.hookInwardX = ix;
-      hub.hookInwardY = iy;
 
       const badgeR = hub.hubRadius * hub.scale;
-      hub.eyeletX = hub.screenX + ix * (badgeR + 3.2 * hub.scale);
-      hub.eyeletY = hub.screenY + iy * (badgeR + 3.2 * hub.scale);
+      hub.eyeletX = hub.screenX + ix * (badgeR + 3.4 * hub.scale);
+      hub.eyeletY = hub.screenY + iy * (badgeR + 3.4 * hub.scale);
 
-      // Curved quadratic Bezier control point with subtle tension straightening under strain
       const midX = (hub.anchorX + hub.eyeletX) * 0.5;
       const midY = (hub.anchorY + hub.eyeletY) * 0.5;
       const perpX = -iy;
       const perpY = ix;
       const slackFactor = 1 - hub.tetherStrain * 0.52;
-      const sag = (hub.depth * 18 + 10) * sceneScale * slackFactor;
-      hub.ctrlX = midX + perpX * sag * 0.45;
-      hub.ctrlY = midY + Math.abs(perpY) * sag * 0.35 + sag * 0.48;
+      const sag = (hub.depth * 16 + 9) * sceneScale * slackFactor;
+      hub.ctrlX = midX + perpX * sag * 0.42;
+      hub.ctrlY = midY + Math.abs(perpY) * sag * 0.3 + sag * 0.46;
     }
 
-    function drawBackdrop() {
-      const grad = ctx.createRadialGradient(
-        centerX,
-        centerY * 0.92,
-        16 * sceneScale,
+    function drawSeamlessStealthField(tiltRatio: number, planeAngle: number) {
+      // Transparent clear — blends seamlessly right into the light website background!
+      ctx.clearRect(0, 0, width, height);
+
+      // Soft ambient indigo/sky halo blending naturally into the light canvas
+      const aura = ctx.createRadialGradient(
         centerX,
         centerY,
-        Math.max(width, height) * 0.72,
+        14 * sceneScale,
+        centerX,
+        centerY,
+        280 * sceneScale,
       );
-      grad.addColorStop(0, "#111b36");
-      grad.addColorStop(0.42, "#090f22");
-      grad.addColorStop(1, "#050812");
-      ctx.fillStyle = grad;
+      aura.addColorStop(0, "rgba(79, 70, 229, 0.14)");
+      aura.addColorStop(0.45, "rgba(14, 165, 233, 0.06)");
+      aura.addColorStop(1, "rgba(248, 250, 252, 0)");
+      ctx.fillStyle = aura;
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle architectural coordinate grid
-      ctx.save();
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.045)";
-      ctx.lineWidth = 1;
-      const step = Math.max(32, Math.round(44 * sceneScale));
-      for (let x = (centerX % step); x < width; x += step) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
-      for (let y = (centerY % step); y < height; y += step) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Atmospheric indigo/cyan core glow
-      const halo = ctx.createRadialGradient(
-        centerX,
-        centerY,
-        8 * sceneScale,
-        centerX,
-        centerY,
-        290 * sceneScale,
-      );
-      halo.addColorStop(0, "rgba(79, 70, 229, 0.30)");
-      halo.addColorStop(0.45, "rgba(14, 165, 233, 0.11)");
-      halo.addColorStop(1, "rgba(5, 8, 18, 0)");
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, width, height);
-
-      // Subtle ambient dust stars
-      for (const s of stars) {
-        const twinkle = 0.22 + 0.38 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
-        ctx.fillStyle = `rgba(191, 219, 254, ${twinkle.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(s.nx * width, s.ny * height, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    function drawOrbitTracks(tiltRatio: number, planeAngle: number) {
       ctx.save();
       ctx.translate(centerX, centerY);
       ctx.rotate(planeAngle);
 
-      // Outer orbit ellipse
-      const outerR = 294 * sceneScale;
+      // Stealth radar sweep wedge subtly scanning across the 3D tilted orbital plane
+      ctx.save();
+      ctx.scale(1, tiltRatio);
+      const sweepAngle = time * 0.65;
+      const radarR = 262 * sceneScale;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, radarR, sweepAngle - 0.55, sweepAngle);
+      ctx.closePath();
+      const sweepGrad = ctx.createRadialGradient(0, 0, 24 * sceneScale, 0, 0, radarR);
+      sweepGrad.addColorStop(0, "rgba(79, 70, 229, 0.16)");
+      sweepGrad.addColorStop(0.65, "rgba(14, 165, 233, 0.07)");
+      sweepGrad.addColorStop(1, "rgba(14, 165, 233, 0)");
+      ctx.fillStyle = sweepGrad;
+      ctx.fill();
+
+      // Leading stealth scan beam line
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(sweepAngle) * 56 * sceneScale, Math.sin(sweepAngle) * 56 * sceneScale);
+      ctx.lineTo(Math.cos(sweepAngle) * radarR, Math.sin(sweepAngle) * radarR);
+      ctx.strokeStyle = "rgba(79, 70, 229, 0.24)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      // Expanding stealth sonar ring
+      const sonarPhase = (time * 0.32) % 1;
+      const sonarR = (62 + sonarPhase * 215) * sceneScale;
+      const sonarAlpha = (1 - sonarPhase) * 0.22;
+      ctx.beginPath();
+      ctx.arc(0, 0, sonarR, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(79, 70, 229, ${sonarAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Outer orbit ellipse (crisp architectural dashed track)
+      const outerR = 244 * sceneScale;
       ctx.beginPath();
       ctx.ellipse(0, 0, outerR, outerR * tiltRatio, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
-      ctx.lineWidth = 1.15;
-      ctx.setLineDash([5, 9]);
+      ctx.strokeStyle = "rgba(100, 116, 139, 0.28)";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 8]);
       ctx.stroke();
 
       // Inner orbit ellipse
-      const innerR = 176 * sceneScale;
+      const innerR = 152 * sceneScale;
       ctx.beginPath();
       ctx.ellipse(0, 0, innerR, innerR * tiltRatio, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(99, 102, 241, 0.42)";
+      ctx.strokeStyle = "rgba(79, 70, 229, 0.34)";
       ctx.lineWidth = 1.45;
       ctx.setLineDash([]);
       ctx.stroke();
 
-      // Rotating precision calibration ring between core and inner orbit
-      const calR = 104 * sceneScale;
+      // Precision rotating stealth calibration ring with tick marks
+      const calR = 96 * sceneScale;
       ctx.save();
       ctx.scale(1, tiltRatio);
-      ctx.rotate(time * 0.24);
+      ctx.rotate(time * 0.25);
       ctx.beginPath();
       ctx.arc(0, 0, calR, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.20)";
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.26)";
       ctx.lineWidth = 1;
-      ctx.setLineDash([14, 10, 3, 10]);
+      ctx.setLineDash([12, 9, 3, 9]);
       ctx.stroke();
-
-      // Precision tick marks on calibration ring
       ctx.setLineDash([]);
+
       for (let i = 0; i < 24; i++) {
         const a = (Math.PI * 2 * i) / 24;
         const len = i % 6 === 0 ? 7 * sceneScale : 3.2 * sceneScale;
@@ -618,18 +556,18 @@ export function HiddenMacStage() {
         ctx.moveTo(Math.cos(a) * (calR - len * 0.5), Math.sin(a) * (calR - len * 0.5));
         ctx.lineTo(Math.cos(a) * (calR + len * 0.5), Math.sin(a) * (calR + len * 0.5));
         ctx.strokeStyle =
-          i % 6 === 0 ? "rgba(125, 211, 252, 0.48)" : "rgba(148, 163, 184, 0.2)";
-        ctx.lineWidth = i % 6 === 0 ? 1.4 : 0.9;
+          i % 6 === 0 ? "rgba(79, 70, 229, 0.45)" : "rgba(100, 116, 139, 0.22)";
+        ctx.lineWidth = i % 6 === 0 ? 1.5 : 0.9;
         ctx.stroke();
       }
       ctx.restore();
 
-      // Core 3D tether collar ring
+      // Core 3D metallic tether collar ring
       const collarR = CORE_COLLAR_R * sceneScale;
       ctx.beginPath();
       ctx.ellipse(0, 0, collarR, collarR * tiltRatio, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(129, 140, 248, 0.52)";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "rgba(79, 70, 229, 0.48)";
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       ctx.restore();
@@ -638,42 +576,42 @@ export function HiddenMacStage() {
     function drawHookedTether(hub: HubState) {
       const depthNorm = (hub.depth + 1) * 0.5;
       const isFocused = hoveredHubId === hub.id || focusedIdRef.current === hub.id;
-      const alpha = Math.min(1, 0.36 + depthNorm * 0.54 + (isFocused ? 0.2 : 0));
+      const alpha = Math.min(1, 0.48 + depthNorm * 0.46 + (isFocused ? 0.16 : 0));
 
       ctx.save();
       ctx.lineCap = "round";
 
-      // 1. Soft atmospheric glow sheath along tension cable
+      // 1. Soft colored tension aura
       ctx.beginPath();
       ctx.moveTo(hub.anchorX, hub.anchorY);
       ctx.quadraticCurveTo(hub.ctrlX, hub.ctrlY, hub.eyeletX, hub.eyeletY);
-      ctx.strokeStyle = hexToRgba(hub.color, (0.14 + hub.tetherStrain * 0.22) * alpha);
-      ctx.lineWidth = (5.2 + hub.tetherStrain * 2.5) * sceneScale;
+      ctx.strokeStyle = hexToRgba(hub.color, (0.14 + hub.tetherStrain * 0.2) * alpha);
+      ctx.lineWidth = (5.4 + hub.tetherStrain * 2.2) * sceneScale;
       ctx.stroke();
 
-      // 2. Forged metallic tension cord
+      // 2. Brushed-steel / brand-tinted tension cable (crisp against light backdrop)
       const cableGrad = ctx.createLinearGradient(
         hub.anchorX,
         hub.anchorY,
         hub.eyeletX,
         hub.eyeletY,
       );
-      cableGrad.addColorStop(0, `rgba(199, 210, 254, ${(0.88 * alpha).toFixed(3)})`);
+      cableGrad.addColorStop(0, `rgba(79, 70, 229, ${(0.82 * alpha).toFixed(3)})`);
       cableGrad.addColorStop(0.5, hexToRgba(hub.color, 0.85 * alpha));
-      cableGrad.addColorStop(1, `rgba(226, 232, 240, ${(0.95 * alpha).toFixed(3)})`);
+      cableGrad.addColorStop(1, `rgba(51, 65, 85, ${(0.92 * alpha).toFixed(3)})`);
 
       ctx.beginPath();
       ctx.moveTo(hub.anchorX, hub.anchorY);
       ctx.quadraticCurveTo(hub.ctrlX, hub.ctrlY, hub.eyeletX, hub.eyeletY);
       ctx.strokeStyle = cableGrad;
-      ctx.lineWidth = (1.55 + hub.tetherStrain * 0.65 + (isFocused ? 0.4 : 0)) * sceneScale;
+      ctx.lineWidth = (1.7 + hub.tetherStrain * 0.65 + (isFocused ? 0.4 : 0)) * sceneScale;
       ctx.stroke();
 
       // 3. Animated inward pull-back energy dashes
       ctx.beginPath();
       ctx.moveTo(hub.anchorX, hub.anchorY);
       ctx.quadraticCurveTo(hub.ctrlX, hub.ctrlY, hub.eyeletX, hub.eyeletY);
-      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.42 + hub.tetherStrain * 0.38) * alpha})`;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.72 + hub.tetherStrain * 0.25) * alpha})`;
       ctx.lineWidth = 1.05 * sceneScale;
       ctx.setLineDash([4 * sceneScale, 12 * sceneScale]);
       ctx.lineDashOffset = time * (24 + hub.tetherStrain * 26) * sceneScale;
@@ -681,17 +619,16 @@ export function HiddenMacStage() {
       ctx.setLineDash([]);
 
       // 4. Core collar metallic anchor pin
-      const pinR = (2.6 + (isFocused ? 0.8 : 0)) * sceneScale;
+      const pinR = (2.8 + (isFocused ? 0.8 : 0)) * sceneScale;
       ctx.beginPath();
       ctx.arc(hub.anchorX, hub.anchorY, pinR, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(224, 231, 255, ${(0.95 * alpha).toFixed(3)})`;
+      ctx.fillStyle = "#ffffff";
       ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = hexToRgba(hub.color, 0.9 * alpha);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = hexToRgba(hub.color, 0.92 * alpha);
       ctx.stroke();
 
-      // 5. Physical welded metallic eyelet + forged J-hook + crimp sleeve clasping the logo medallion
-      // Tangent along incoming curve near eyelet (from ctrl -> eyelet)
+      // 5. Physical welded metallic eyelet + forged steel J-hook + crimp collar clasping the logo
       const tx = hub.eyeletX - hub.ctrlX;
       const ty = hub.eyeletY - hub.ctrlY;
       const hookAngle = Math.atan2(ty, tx);
@@ -701,42 +638,42 @@ export function HiddenMacStage() {
       ctx.translate(hub.eyeletX, hub.eyeletY);
       ctx.rotate(hookAngle);
 
-      // Welded metallic eyelet ring attached to the logo rim
+      // Welded metallic eyelet ring attached directly to logo medallion edge
       ctx.beginPath();
-      ctx.arc(0, 0, 4.3 * hs, 0, Math.PI * 2);
-      ctx.fillStyle = "#0f172a";
+      ctx.arc(0, 0, 4.5 * hs, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
       ctx.fill();
-      ctx.lineWidth = 1.75 * hs;
-      ctx.strokeStyle = `rgba(226, 232, 240, ${(0.94 * alpha).toFixed(3)})`;
+      ctx.lineWidth = 1.9 * hs;
+      ctx.strokeStyle = `rgba(51, 65, 85, ${(0.95 * alpha).toFixed(3)})`;
       ctx.stroke();
 
-      // Inner bore highlight on eyelet
+      // Bore center dot
       ctx.beginPath();
-      ctx.arc(0, 0, 2.0 * hs, 0, Math.PI * 2);
-      ctx.fillStyle = hexToRgba(hub.color, 0.55 * alpha);
+      ctx.arc(0, 0, 1.9 * hs, 0, Math.PI * 2);
+      ctx.fillStyle = hexToRgba(hub.color, 0.8 * alpha);
       ctx.fill();
 
-      // Forged metallic J-hook curving around and through the eyelet
+      // Forged brushed-steel J-hook curving around and through the eyelet
       ctx.beginPath();
-      ctx.moveTo(-10.5 * hs, 0);
-      ctx.lineTo(-4.6 * hs, 0);
-      ctx.arc(0, 0.8 * hs, 4.7 * hs, Math.PI, -0.35, true);
-      ctx.strokeStyle = `rgba(241, 245, 249, ${(0.96 * alpha).toFixed(3)})`;
-      ctx.lineWidth = 2.0 * hs;
+      ctx.moveTo(-10.8 * hs, 0);
+      ctx.lineTo(-4.7 * hs, 0);
+      ctx.arc(0, 0.85 * hs, 4.8 * hs, Math.PI, -0.35, true);
+      ctx.strokeStyle = `rgba(30, 41, 59, ${(0.95 * alpha).toFixed(3)})`;
+      ctx.lineWidth = 2.2 * hs;
       ctx.stroke();
 
-      // Accent rim gleam on J-hook
+      // Metallic specular gleam on J-hook
       ctx.beginPath();
-      ctx.arc(0, 0.8 * hs, 4.7 * hs, Math.PI * 0.9, 0.15, true);
-      ctx.strokeStyle = hexToRgba(hub.color, 0.85 * alpha);
-      ctx.lineWidth = 0.95 * hs;
+      ctx.arc(0, 0.85 * hs, 4.8 * hs, Math.PI * 0.9, 0.12, true);
+      ctx.strokeStyle = `rgba(226, 232, 240, ${(0.9 * alpha).toFixed(3)})`;
+      ctx.lineWidth = 0.85 * hs;
       ctx.stroke();
 
-      // Crimp collar sleeve joining the tether cord to the J-hook shank
-      ctx.fillStyle = "#cbd5e1";
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 0.7 * hs;
-      roundRect(ctx, -12.6 * hs, -2.1 * hs, 4.8 * hs, 4.2 * hs, 1.4 * hs);
+      // Crimp collar sleeve joining the tension cable to the J-hook shank
+      ctx.fillStyle = "#475569";
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 0.75 * hs;
+      roundRect(ctx, -13.0 * hs, -2.2 * hs, 5.0 * hs, 4.4 * hs, 1.5 * hs);
       ctx.fill();
       ctx.stroke();
 
@@ -747,7 +684,7 @@ export function HiddenMacStage() {
     function drawHubMedallion(hub: HubState) {
       const depthNorm = (hub.depth + 1) * 0.5;
       const isFocused = hoveredHubId === hub.id || focusedIdRef.current === hub.id;
-      const alpha = Math.min(1, 0.68 + depthNorm * 0.32 + (isFocused ? 0.15 : 0));
+      const alpha = Math.min(1, 0.76 + depthNorm * 0.24 + (isFocused ? 0.15 : 0));
       const r = hub.hubRadius * hub.scale;
       const x = hub.screenX;
       const y = hub.screenY;
@@ -755,11 +692,11 @@ export function HiddenMacStage() {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // 1. Subtle orbiting sub-ring & micro-satellites around each hub
+      // 1. Subtle orbiting sub-ring & micro-satellites
       const satOrbitR = hub.satRadius * hub.scale;
       ctx.beginPath();
       ctx.arc(x, y, satOrbitR, 0, Math.PI * 2);
-      ctx.strokeStyle = hexToRgba(hub.color, isFocused ? 0.36 : 0.18);
+      ctx.strokeStyle = hexToRgba(hub.color, isFocused ? 0.4 : 0.2);
       ctx.lineWidth = 0.9 * sceneScale;
       ctx.setLineDash([2.5 * sceneScale, 5.5 * sceneScale]);
       ctx.stroke();
@@ -769,73 +706,61 @@ export function HiddenMacStage() {
         const sr = satOrbitR + sat.radiusOffset * hub.scale;
         const sx = x + Math.cos(sat.angle) * sr;
         const sy = y + Math.sin(sat.angle) * sr;
-        // Micro spoke
         ctx.beginPath();
         ctx.moveTo(x + Math.cos(sat.angle) * (r + 1), y + Math.sin(sat.angle) * (r + 1));
         ctx.lineTo(sx, sy);
-        ctx.strokeStyle = hexToRgba(hub.color, 0.25);
-        ctx.lineWidth = 0.75;
+        ctx.strokeStyle = hexToRgba(hub.color, 0.28);
+        ctx.lineWidth = 0.8;
         ctx.stroke();
-        // Micro satellite node
+
         ctx.beginPath();
-        ctx.arc(sx, sy, sat.size * hub.scale * 0.85, 0, Math.PI * 2);
-        ctx.fillStyle = "#e2e8f0";
+        ctx.arc(sx, sy, sat.size * hub.scale * 0.95, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
         ctx.fill();
-        ctx.fillStyle = hub.color;
-        ctx.beginPath();
-        ctx.arc(sx, sy, sat.size * hub.scale * 0.45, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = hub.color;
+        ctx.stroke();
       }
 
-      // 2. Ambient colored halo glow behind logo medallion
-      const glowGrad = ctx.createRadialGradient(x, y, r * 0.45, x, y, r * 1.9);
-      glowGrad.addColorStop(0, hexToRgba(hub.color, isFocused ? 0.44 : 0.24));
-      glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      // 2. Soft colored elevation halo
+      const glowGrad = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 1.75);
+      glowGrad.addColorStop(0, hexToRgba(hub.color, isFocused ? 0.28 : 0.14));
+      glowGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
       ctx.fillStyle = glowGrad;
       ctx.beginPath();
-      ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+      ctx.arc(x, y, r * 1.75, 0, Math.PI * 2);
       ctx.fill();
 
-      // 3. Outer 3D metallic bezel ring
+      // 3. Outer 3D ceramic-silver bezel with realistic soft light-mode cast shadow
       const bezelGrad = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-      bezelGrad.addColorStop(0, "#f8fafc");
-      bezelGrad.addColorStop(0.45, hub.color);
-      bezelGrad.addColorStop(1, "#1e293b");
+      bezelGrad.addColorStop(0, "#ffffff");
+      bezelGrad.addColorStop(0.55, hexToRgba(hub.color, 0.82));
+      bezelGrad.addColorStop(1, "#334155");
 
       ctx.save();
-      ctx.shadowColor = "rgba(2, 6, 23, 0.72)";
+      ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
       ctx.shadowBlur = 18 * hub.scale;
-      ctx.shadowOffsetY = 6 * hub.scale;
+      ctx.shadowOffsetY = 7 * hub.scale;
       ctx.beginPath();
       ctx.arc(x, y, r + 2.4 * hub.scale, 0, Math.PI * 2);
       ctx.fillStyle = bezelGrad;
       ctx.fill();
       ctx.restore();
 
-      // 4. Crisp high-contrast bright circular logo plate so EVERY brand logo is 100% legible
+      // 4. Crisp white interior plate + clipped vector logo (zero distortion, 100% legible)
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
 
-      // Clip & render brand logo with clean contain padding
       ctx.save();
       ctx.beginPath();
-      ctx.arc(x, y, r - 1.4 * hub.scale, 0, Math.PI * 2);
+      ctx.arc(x, y, r - 1.2 * hub.scale, 0, Math.PI * 2);
       ctx.clip();
 
       if (hub.img && hub.img.naturalWidth > 0) {
-        const iw = hub.img.naturalWidth;
-        const ih = hub.img.naturalHeight;
-        const box = (r - 4.2 * hub.scale) * 2;
-        const ratio = iw / ih;
-        let dw = box;
-        let dh = box / ratio;
-        if (dh > box) {
-          dh = box;
-          dw = box * ratio;
-        }
-        ctx.drawImage(hub.img, x - dw * 0.5, y - dh * 0.5, dw, dh);
+        const box = (r - 1.8 * hub.scale) * 2;
+        ctx.drawImage(hub.img, x - box * 0.5, y - box * 0.5, box, box);
       } else {
         ctx.fillStyle = "#0f172a";
         ctx.font = `700 ${Math.max(10, Math.round(11 * hub.scale))}px Inter, system-ui, sans-serif`;
@@ -844,46 +769,49 @@ export function HiddenMacStage() {
         ctx.fillText(hub.shortName, x, y);
       }
 
-      // Subtle 3D curved glass top specular highlight
-      const gloss = ctx.createLinearGradient(x, y - r, x, y + r * 0.35);
+      // Subtle 3D glass top gloss sheen
+      const gloss = ctx.createLinearGradient(x, y - r, x, y + r * 0.25);
       gloss.addColorStop(0, "rgba(255, 255, 255, 0.34)");
-      gloss.addColorStop(0.55, "rgba(255, 255, 255, 0.04)");
-      gloss.addColorStop(1, "rgba(15, 23, 42, 0.06)");
+      gloss.addColorStop(0.6, "rgba(255, 255, 255, 0.03)");
+      gloss.addColorStop(1, "rgba(15, 23, 42, 0)");
       ctx.fillStyle = gloss;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
       ctx.restore();
 
-      // Crisp inner ring edge
+      // Inner rim border
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.strokeStyle = isFocused
-        ? "rgba(255, 255, 255, 0.95)"
-        : hexToRgba(hub.color, 0.85);
-      ctx.lineWidth = (isFocused ? 2.2 : 1.5) * hub.scale;
+        ? hexToRgba(hub.color, 1)
+        : "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = (isFocused ? 2.2 : 1.4) * hub.scale;
       ctx.stroke();
 
-      // 5. Crisp floating pill label directly beneath each logo
-      const fontSize = Math.max(9.5, Math.min(12, 10.8 * hub.scale));
-      ctx.font = `600 ${fontSize.toFixed(1)}px Inter, system-ui, sans-serif`;
+      // 5. Clean light frosted pill label directly below medallion
+      const fontSize = Math.max(9.5, Math.min(11.5, 10.6 * hub.scale));
+      ctx.font = `700 ${fontSize.toFixed(1)}px Inter, system-ui, sans-serif`;
       const label = hub.shortName;
       const textW = ctx.measureText(label).width;
       const pillW = textW + 14 * Math.max(0.75, hub.scale);
       const pillH = Math.max(16, 17.5 * hub.scale);
       const pillX = x - pillW * 0.5;
-      const pillY = y + r + 6 * hub.scale;
+      const pillY = y + r + 5.5 * hub.scale;
 
-      ctx.fillStyle = isFocused
-        ? "rgba(15, 23, 42, 0.94)"
-        : "rgba(9, 14, 28, 0.84)";
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.12)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = isFocused ? "#0f172a" : "rgba(255, 255, 255, 0.94)";
       ctx.strokeStyle = isFocused
         ? hexToRgba(hub.color, 0.95)
-        : "rgba(148, 163, 184, 0.28)";
+        : "rgba(203, 213, 225, 0.95)";
       ctx.lineWidth = 1;
       roundRect(ctx, pillX, pillY, pillW, pillH, pillH * 0.5);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
 
-      ctx.fillStyle = isFocused ? "#ffffff" : "#e2e8f0";
+      ctx.fillStyle = isFocused ? "#ffffff" : "#0f172a";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(label, x, pillY + pillH * 0.52);
@@ -893,139 +821,100 @@ export function HiddenMacStage() {
 
     function drawCenterCore() {
       const s = sceneScale;
-      const breathe = 1 + Math.sin(time * 2.1) * 0.025;
-      const coreR = 45 * s * breathe;
+      const floatY = Math.sin(time * 2.0) * 3.5 * s;
+      const iconSize = 86 * s;
+      const coreR = 44 * s;
 
       ctx.save();
       ctx.translate(centerX, centerY);
 
-      // Soft floor projection shadow beneath the 3D core
-      ctx.fillStyle = "rgba(2, 6, 23, 0.65)";
+      // Soft ambient cast shadow on light ground plane
+      ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
       ctx.beginPath();
-      ctx.ellipse(0, 48 * s, 56 * s, 14 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 52 * s, 46 * s, 11 * s, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Expanding core energy ripples
+      // Expanding core pulse ripples
       for (const rip of ripples) {
         ctx.beginPath();
         ctx.arc(0, 0, rip.radius * s, 0, Math.PI * 2);
-        ctx.strokeStyle = hexToRgba(rip.color, rip.alpha);
-        ctx.lineWidth = 1.8 * s;
+        ctx.strokeStyle = hexToRgba(rip.color, rip.alpha * 0.8);
+        ctx.lineWidth = 2 * s;
         ctx.stroke();
       }
 
-      // Outer 3D gimbal arcs rotating smoothly
+      // Rotating 3D stealth gimbal rings around HiddenMac icon
       ctx.save();
-      ctx.rotate(time * 0.55);
+      ctx.rotate(time * 0.5);
       ctx.beginPath();
-      ctx.arc(0, 0, coreR + 13 * s, 0.2, Math.PI * 0.85);
-      ctx.strokeStyle = "rgba(99, 102, 241, 0.72)";
+      ctx.arc(0, 0, coreR + 14 * s, 0.25, Math.PI * 0.85);
+      ctx.strokeStyle = "rgba(79, 70, 229, 0.55)";
       ctx.lineWidth = 2.0 * s;
       ctx.lineCap = "round";
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(0, 0, coreR + 13 * s, Math.PI + 0.2, Math.PI * 1.85);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.68)";
+      ctx.arc(0, 0, coreR + 14 * s, Math.PI + 0.25, Math.PI * 1.85);
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.55)";
       ctx.lineWidth = 2.0 * s;
       ctx.stroke();
       ctx.restore();
 
-      // Counter-rotating inner precision arc
       ctx.save();
-      ctx.rotate(-time * 0.42);
+      ctx.rotate(-time * 0.35);
       ctx.beginPath();
-      ctx.arc(0, 0, coreR + 7 * s, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(165, 180, 252, 0.3)";
+      ctx.arc(0, 0, coreR + 8 * s, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(99, 102, 241, 0.28)";
       ctx.lineWidth = 1.1 * s;
       ctx.setLineDash([4 * s, 6 * s]);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
 
-      // Luminous sphere aura
-      const aura = ctx.createRadialGradient(0, 0, coreR * 0.3, 0, 0, coreR * 1.8);
-      aura.addColorStop(0, "rgba(99, 102, 241, 0.50)");
-      aura.addColorStop(0.55, "rgba(14, 165, 233, 0.16)");
-      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, 0, coreR * 1.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 3D metallic core housing
-      const shellGrad = ctx.createLinearGradient(-coreR, -coreR, coreR, coreR);
-      shellGrad.addColorStop(0, "#e0e7ff");
-      shellGrad.addColorStop(0.35, "#6366f1");
-      shellGrad.addColorStop(0.75, "#1e1b4b");
-      shellGrad.addColorStop(1, "#38bdf8");
-
+      // Real HiddenMac macOS App Icon (squircle floating cleanly in 3D!)
       ctx.save();
-      ctx.shadowColor = "rgba(79, 70, 229, 0.55)";
-      ctx.shadowBlur = 24 * s;
-      ctx.beginPath();
-      ctx.arc(0, 0, coreR + 3.2 * s, 0, Math.PI * 2);
-      ctx.fillStyle = shellGrad;
-      ctx.fill();
-      ctx.restore();
-
-      // Dark obsidian inner core face
-      const innerGrad = ctx.createRadialGradient(-10 * s, -12 * s, 4 * s, 0, 0, coreR);
-      innerGrad.addColorStop(0, "#1e293b");
-      innerGrad.addColorStop(0.65, "#0b1120");
-      innerGrad.addColorStop(1, "#020617");
-      ctx.beginPath();
-      ctx.arc(0, 0, coreR, 0, Math.PI * 2);
-      ctx.fillStyle = innerGrad;
-      ctx.fill();
-
-      // Render HiddenMac emblem inside 3D core
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, coreR - 2 * s, 0, Math.PI * 2);
-      ctx.clip();
+      ctx.translate(0, floatY);
+      ctx.shadowColor = "rgba(37, 99, 235, 0.28)";
+      ctx.shadowBlur = 26 * s;
+      ctx.shadowOffsetY = 10 * s;
 
       if (coreImgLoaded && coreImg.naturalWidth > 0) {
-        const size = coreR * 1.88;
-        ctx.drawImage(coreImg, -size * 0.5, -size * 0.5, size, size);
-        // Subtle indigo tint harmony overlay
-        const tint = ctx.createRadialGradient(0, -coreR * 0.4, 2, 0, 0, coreR);
-        tint.addColorStop(0, "rgba(255, 255, 255, 0.16)");
-        tint.addColorStop(1, "rgba(15, 23, 42, 0.28)");
-        ctx.fillStyle = tint;
-        ctx.fillRect(-coreR, -coreR, coreR * 2, coreR * 2);
+        ctx.drawImage(
+          coreImg,
+          -iconSize * 0.5,
+          -iconSize * 0.5,
+          iconSize,
+          iconSize,
+        );
       } else {
-        // Fallback crisp geometric Mac core glyph
-        ctx.strokeStyle = "#93c5fd";
-        ctx.lineWidth = 2.4 * s;
-        roundRect(ctx, -18 * s, -14 * s, 36 * s, 24 * s, 5 * s);
+        // Fallback squircle matching AppIcon.icns
+        const half = iconSize * 0.44;
+        roundRect(ctx, -half, -half, half * 2, half * 2, 18 * s);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2 * s;
         ctx.stroke();
-        ctx.fillStyle = "#60a5fa";
-        ctx.fillRect(-24 * s, 12 * s, 48 * s, 4 * s);
       }
-
-      // Top glass specular reflection arc
-      const spec = ctx.createLinearGradient(0, -coreR, 0, 0);
-      spec.addColorStop(0, "rgba(255, 255, 255, 0.34)");
-      spec.addColorStop(1, "rgba(255, 255, 255, 0)");
-      ctx.fillStyle = spec;
-      ctx.beginPath();
-      ctx.ellipse(0, -coreR * 0.46, coreR * 0.72, coreR * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
 
-      // Core caption pill below the 3D sphere
-      const capW = Math.max(94, 108 * s);
+      // Crisp floating HiddenMac badge underneath
+      const capW = Math.max(94, 106 * s);
       const capH = Math.max(20, 22 * s);
-      const capY = coreR + 10 * s;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-      ctx.strokeStyle = "rgba(129, 140, 248, 0.65)";
+      const capY = coreR + 12 * s;
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.14)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "rgba(99, 102, 241, 0.55)";
       ctx.lineWidth = 1.2;
       roundRect(ctx, -capW * 0.5, capY, capW, capH, capH * 0.5);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
 
-      ctx.fillStyle = "#f8fafc";
+      ctx.fillStyle = "#ffffff";
       ctx.font = `700 ${Math.max(10, Math.round(11 * s))}px Inter, system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -1044,11 +933,10 @@ export function HiddenMacStage() {
         }
         p.t += p.speed;
         if (p.t >= 1) {
-          ripples.push({ radius: 46, alpha: 0.75, color: p.color });
+          ripples.push({ radius: 44, alpha: 0.72, color: p.color });
           pulses.splice(i, 1);
           continue;
         }
-        // Travel from hooked eyelet -> core collar anchor
         const pt = quadPoint(
           p.t,
           hub.eyeletX,
@@ -1058,20 +946,20 @@ export function HiddenMacStage() {
           hub.anchorX,
           hub.anchorY,
         );
-        const r = 3.8 * sceneScale;
-        const glow = ctx.createRadialGradient(pt.x, pt.y, 0.5, pt.x, pt.y, r * 3.4);
+        const r = 3.6 * sceneScale;
+        const glow = ctx.createRadialGradient(pt.x, pt.y, 0.5, pt.x, pt.y, r * 3.2);
         glow.addColorStop(0, "#ffffff");
-        glow.addColorStop(0.35, hexToRgba(p.color, 0.92));
-        glow.addColorStop(1, "rgba(0,0,0,0)");
+        glow.addColorStop(0.35, hexToRgba(p.color, 0.95));
+        glow.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, r * 3.4, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, r * 3.2, 0, Math.PI * 2);
         ctx.fill();
       }
 
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rip = ripples[i]!;
-        rip.radius += 1.85;
+        rip.radius += 1.75;
         rip.alpha *= 0.945;
         if (rip.alpha < 0.03) ripples.splice(i, 1);
       }
@@ -1079,7 +967,6 @@ export function HiddenMacStage() {
 
     function detectHoveredHub(): HubState | null {
       if (!pointer.active) return null;
-      // Check front-most hubs first
       const sortedFront = [...hubs].sort((a, b) => b.depth - a.depth);
       for (const h of sortedFront) {
         const hitR = h.hubRadius * h.scale + 10;
@@ -1096,7 +983,7 @@ export function HiddenMacStage() {
       if (!pausedRef.current && !prefersReducedMotion) {
         time += dt;
         pulseTimer += dt;
-        if (pulseTimer > 2.2) {
+        if (pulseTimer > 2.0) {
           pulseTimer = 0;
           const randomHub = hubs[Math.floor(Math.random() * hubs.length)];
           if (randomHub) emitPulse(randomHub.id);
@@ -1111,15 +998,14 @@ export function HiddenMacStage() {
         }
       }
 
-      // Smooth damped pointer parallax
       pointer.nx += (pointer.targetNx - pointer.nx) * 0.07;
       pointer.ny += (pointer.targetNy - pointer.ny) * 0.07;
 
-      const baseTilt = isMobile ? 0.56 : 0.43;
-      const tiltRatio = baseTilt + pointer.ny * 0.075;
-      const planeAngle = (isMobile ? -0.06 : -0.105) + pointer.nx * 0.055;
-      centerX = width * 0.5 + pointer.nx * (isMobile ? 6 : 14);
-      centerY = height * (isMobile ? 0.48 : 0.50) + pointer.ny * (isMobile ? 5 : 10);
+      const baseTilt = isMobile ? 0.56 : 0.45;
+      const tiltRatio = baseTilt + pointer.ny * 0.07;
+      const planeAngle = (isMobile ? -0.06 : -0.11) + pointer.nx * 0.055;
+      centerX = width * 0.5 + pointer.nx * (isMobile ? 5 : 11);
+      centerY = height * 0.49 + pointer.ny * (isMobile ? 4 : 8);
 
       for (const hub of hubs) {
         updateHubGeometry(hub, tiltRatio, planeAngle, centerX, centerY);
@@ -1140,7 +1026,7 @@ export function HiddenMacStage() {
           color: hit.color,
           x: hit.screenX,
           y: hit.screenY - hit.hubRadius * hit.scale - 14,
-          strainPct: Math.round(62 + hit.tetherStrain * 36),
+          strainPct: Math.round(64 + hit.tetherStrain * 34),
         });
       } else if (focusedIdRef.current) {
         const focused = hubs.find((h) => h.id === focusedIdRef.current);
@@ -1152,17 +1038,14 @@ export function HiddenMacStage() {
             color: focused.color,
             x: focused.screenX,
             y: focused.screenY - focused.hubRadius * focused.scale - 14,
-            strainPct: Math.round(62 + focused.tetherStrain * 36),
+            strainPct: Math.round(64 + focused.tetherStrain * 34),
           });
         }
       } else {
         setTooltip((prev) => (prev ? null : prev));
       }
 
-      // Render 3D scene with strict depth occlusion:
-      // Backdrop -> Tracks -> Back Tethers & Hubs -> 3D HiddenMac Core -> Front Tethers & Hubs -> Energy Pulses
-      drawBackdrop();
-      drawOrbitTracks(tiltRatio, planeAngle);
+      drawSeamlessStealthField(tiltRatio, planeAngle);
 
       const sorted = [...hubs].sort((a, b) => a.depth - b.depth);
       const back = sorted.filter((h) => h.depth < 0.08);
@@ -1231,120 +1114,110 @@ export function HiddenMacStage() {
   }, []);
 
   return (
-    <div id="section-hiddenmac" className="scroll-mt-24">
-      <div className="relative overflow-hidden rounded-3xl border border-indigo-500/25 bg-[#050812] shadow-[0_28px_70px_-24px_rgba(15,23,42,0.55)]">
-        {/* Top executive HUD bar */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-[#050812]/90 via-[#050812]/40 to-transparent px-4 py-3.5 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-emerald-300 backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-              Isolated Core Active
-            </span>
-            <span className="hidden text-xs font-medium text-slate-400 sm:inline">
-              8 platforms physically hooked · host outside VM
-            </span>
-          </div>
-          <div className="pointer-events-auto flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handlePulse()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/35 bg-indigo-500/20 px-3 py-1.5 text-[11px] font-semibold text-indigo-100 backdrop-blur-md transition hover:bg-indigo-500/35"
-            >
-              <Radio className="h-3.5 w-3.5 text-sky-300" />
-              Pulse
-            </button>
-            <button
-              type="button"
-              onClick={handleTogglePause}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-600/70 bg-slate-900/75 px-3 py-1.5 text-[11px] font-semibold text-slate-200 backdrop-blur-md transition hover:border-slate-400/70 hover:text-white"
-            >
-              {paused ? (
-                <>
-                  <Play className="h-3 w-3" />
-                  Resume
-                </>
-              ) : (
-                <>
-                  <Pause className="h-3 w-3" />
-                  Pause
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* 3D Orbital Constellation Canvas */}
-        <div
-          ref={containerRef}
-          className="relative h-[430px] w-full select-none sm:h-[520px] lg:h-[560px]"
-        >
-          <canvas
-            ref={canvasRef}
-            className="absolute inset-0 h-full w-full touch-pan-y"
-            aria-label="HiddenMac 3D tethered orbital constellation showing SAT, ACT, Respondus, Honorlock, Proctorio, Examplify, Safe Exam Browser, and Microsoft hooked to the isolated core"
-          />
-
-          {/* Interactive platform tooltip */}
-          {tooltip ? (
-            <div
-              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-xl border border-slate-700/90 bg-slate-950/95 px-3 py-2 text-left shadow-2xl backdrop-blur-md transition-opacity duration-150"
-              style={{
-                left: Math.max(96, Math.min(tooltip.x, (containerRef.current?.clientWidth || 600) - 96)),
-                top: Math.max(76, tooltip.y),
-              }}
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: tooltip.color }}
-                />
-                <p className="text-xs font-bold text-white">{tooltip.name}</p>
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-300">{tooltip.category}</p>
-              <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
-                <ShieldCheck className="h-3 w-3" />
-                Hooked · Tension {tooltip.strainPct}%
-              </p>
-            </div>
-          ) : null}
-        </div>
-
-        {/* Interactive platform strip — synced with 3D orbit (mobile scrollable, desktop centered) */}
-        <div className="border-t border-slate-800/80 bg-[#070c1a]/95 px-3 py-2.5 sm:px-5">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] sm:flex-wrap sm:justify-center [&::-webkit-scrollbar]:hidden">
-            {HUB_CONFIGS.map((hub) => {
-              const selected = activeId === hub.id;
-              return (
-                <button
-                  key={hub.id}
-                  type="button"
-                  onClick={() => {
-                    const next = activeId === hub.id ? null : hub.id;
-                    focusedIdRef.current = next;
-                    setActiveId(next);
-                    handlePulse(hub.id);
-                  }}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                    selected
-                      ? "border-indigo-400 bg-indigo-500/25 text-white shadow-sm"
-                      : "border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600 hover:text-white"
-                  }`}
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: hub.color }}
-                  />
-                  {hub.shortName}
-                </button>
-              );
-            })}
-          </div>
+    <div id="section-hiddenmac" className="relative scroll-mt-24">
+      {/* Subtle floating stealth HUD controls blended right over the transparent orbit */}
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-xs backdrop-blur-md">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+          Stealth Isolation Active · 7 Suites Hooked
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => handlePulse()}
+            className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-primary shadow-xs backdrop-blur-md transition hover:bg-primary-soft"
+          >
+            <Radio className="h-3 w-3" />
+            Pulse
+          </button>
+          <button
+            type="button"
+            onClick={handleTogglePause}
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-fg-muted shadow-xs backdrop-blur-md transition hover:text-fg"
+          >
+            {paused ? (
+              <>
+                <Play className="h-3 w-3" />
+                Resume
+              </>
+            ) : (
+              <>
+                <Pause className="h-3 w-3" />
+                Pause
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      <p className="mx-auto mt-3 max-w-2xl text-center text-xs leading-relaxed text-fg-muted sm:text-sm">
-        HiddenMac tethers every exam and proctor app inside its own isolated machine while your host stays completely outside.
-      </p>
+      {/* Seamless transparent 3D Orbital Constellation — floats right into the light website background */}
+      <div
+        ref={containerRef}
+        className="relative h-[370px] w-full select-none sm:h-[440px] lg:h-[490px]"
+      >
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 h-full w-full touch-pan-y"
+          aria-label="HiddenMac 3D tethered orbital constellation showing SAT, ACT, Respondus LockDown, Honorlock, Proctorio, Examplify, and Safe Exam Browser physically hooked to the HiddenMac core"
+        />
+
+        {/* Crisp light-glass interactive tooltip */}
+        {tooltip ? (
+          <div
+            className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-xl border border-slate-200/95 bg-white/95 px-3 py-2 text-left shadow-xl backdrop-blur-md transition-opacity duration-150"
+            style={{
+              left: Math.max(
+                92,
+                Math.min(tooltip.x, (containerRef.current?.clientWidth || 560) - 92),
+              ),
+              top: Math.max(66, tooltip.y),
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: tooltip.color }}
+              />
+              <p className="text-xs font-bold text-slate-900">{tooltip.name}</p>
+            </div>
+            <p className="mt-0.5 text-[11px] text-slate-500">{tooltip.category}</p>
+            <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
+              <ShieldCheck className="h-3 w-3" />
+              Hooked · Tether Tension {tooltip.strainPct}%
+            </p>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Clean synced platform strip blended underneath */}
+      <div className="mt-1 flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:flex-wrap sm:justify-center [&::-webkit-scrollbar]:hidden">
+        {HUB_CONFIGS.map((hub) => {
+          const selected = activeId === hub.id;
+          return (
+            <button
+              key={hub.id}
+              type="button"
+              onClick={() => {
+                const next = activeId === hub.id ? null : hub.id;
+                focusedIdRef.current = next;
+                setActiveId(next);
+                handlePulse(hub.id);
+              }}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                selected
+                  ? "border-primary bg-primary text-white shadow-xs"
+                  : "border-slate-200/90 bg-white/80 text-slate-700 backdrop-blur-sm hover:border-primary/40 hover:text-primary"
+              }`}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: selected ? "#ffffff" : hub.color }}
+              />
+              {hub.shortName}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

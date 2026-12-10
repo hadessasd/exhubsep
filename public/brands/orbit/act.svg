@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#ffffff"/>
+  <text x="64" y="81" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="50" font-weight="800" letter-spacing="-1" fill="#0b2a5b">ACT</text>
+  <path d="M16 74 Q32 62 49 66" fill="none" stroke="#e11d48" stroke-width="6" stroke-linecap="round"/>
+</svg>

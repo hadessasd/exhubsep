@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="prBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#84cc16"/>
+      <stop offset="100%" stop-color="#4d7c0f"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#prBg)"/>
+  <!-- Crisp Proctorio geometric emblem -->
+  <g fill="none" stroke="#ffffff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 22 V64 H28 A14 14 0 0 1 28 36 H54"/>
+    <path d="M98 22 V50 A14 14 0 0 1 84 64 H68"/>
+    <rect x="50" y="36" width="24" height="54" rx="12"/>
+    <circle cx="62" cy="52" r="5" fill="#ffffff" stroke="none"/>
+  </g>
+</svg>

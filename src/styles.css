@@ -526,9 +526,104 @@ header.sticky {
   background: #140e0a;
 }
 
+/* —— Stealth ambient decorations & motion —— */
+.stealth-bg-radar {
+  position: absolute;
+  top: -120px;
+  left: -80px;
+  width: 680px;
+  height: 680px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    rgb(79 70 229 / 0.09) 0deg,
+    rgb(14 165 233 / 0.04) 40deg,
+    transparent 95deg,
+    transparent 360deg
+  );
+  mask-image: radial-gradient(circle, black 10%, transparent 68%);
+  animation: stealth-spin 22s linear infinite;
+}
+
+.stealth-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 1px dashed rgb(79 70 229 / 0.14);
+  pointer-events: none;
+}
+
+.stealth-ring-a {
+  width: 520px;
+  height: 520px;
+  left: -90px;
+  top: -40px;
+  animation: stealth-spin 54s linear infinite;
+}
+
+.stealth-ring-b {
+  width: 420px;
+  height: 420px;
+  right: -120px;
+  top: 40px;
+  border-color: rgb(14 165 233 / 0.15);
+  animation: stealth-spin 42s linear infinite reverse;
+}
+
+.stealth-scan-line {
+  position: absolute;
+  inset-x: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(79 70 229 / 0.18) 35%,
+    rgb(14 165 233 / 0.24) 55%,
+    transparent 100%
+  );
+  animation: stealth-scan 9s ease-in-out infinite;
+}
+
+.stealth-float-slow {
+  animation: float-soft 6s ease-in-out infinite;
+}
+
+.stealth-float-delayed {
+  animation: float-soft 7.2s ease-in-out -2.4s infinite;
+}
+
+@keyframes stealth-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes stealth-scan {
+  0%,
+  100% {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(420px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .doodle-item,
   .doodle-orb,
+  .stealth-bg-radar,
+  .stealth-ring,
+  .stealth-scan-line,
+  .stealth-float-slow,
+  .stealth-float-delayed,
   .stagger-in > *,
   .comic-sticker,
   .reveal-on-scroll,

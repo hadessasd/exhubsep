@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sebBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+    <linearGradient id="sebGlobe" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#sebBg)"/>
+  <!-- Safe Exam Browser Globe + Keyhole -->
+  <circle cx="64" cy="64" r="44" fill="url(#sebGlobe)" stroke="#ffffff" stroke-width="4.5"/>
+  <path d="M46 34 C56 32 72 34 78 46 C84 58 94 56 96 68 C94 84 78 96 62 96 C54 88 60 76 52 68 C40 60 36 44 46 34 Z" fill="#fb923c" opacity="0.92"/>
+  <circle cx="64" cy="59" r="11" fill="#0f172a" stroke="#ffffff" stroke-width="2.5"/>
+  <path d="M58 66 L54 84 H74 L70 66 Z" fill="#0f172a"/>
+  <!-- Key entering keyhole -->
+  <g transform="translate(36, 40) rotate(24)">
+    <rect x="-12" y="-10" width="20" height="20" rx="5" fill="#e2e8f0" stroke="#334155" stroke-width="3.5"/>
+    <rect x="-6" y="-4" width="8" height="8" rx="2" fill="#fb923c"/>
+    <path d="M8 0 H30" stroke="#334155" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M8 0 H29" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

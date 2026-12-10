@@ -1207,9 +1207,9 @@ export async function createManualAuthKey(input: {
   const category = normalizeWhitelistProductKey(
     input.category === "proctoring" ? "proctor" : input.category,
   );
-  if (!(await isAllowedSoftwareCategory(category)) || category === GENERAL_WHITELIST_KEY) {
+  if (!(await isAllowedSoftwareCategory(category))) {
     throw new Error(
-      "Category must be a software section (sat, act, gre, gmat, proctor, or a section you created)",
+      "Category must be general or a software section (sat, act, gre, gmat, proctor, or a section you created)",
     );
   }
   const sql = await getSql();

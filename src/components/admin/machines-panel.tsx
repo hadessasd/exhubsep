@@ -745,13 +745,14 @@ export function MachinesPanel() {
                     "gre",
                     "gmat",
                     "proctor",
+                    "general",
                     ...packages
                       .map((p) => p.category)
-                      .filter((c) => c && c !== "general"),
+                      .filter((c) => Boolean(c)),
                   ]),
                 ).map((c) => (
                   <option key={c} value={c}>
-                    {c.toUpperCase()}
+                    {c === "general" ? "GENERAL (ALL SOFTWARE)" : c.toUpperCase()}
                   </option>
                 ))}
               </Select>

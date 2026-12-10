@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="satBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#satBg)"/>
+  <!-- Bluebook / College Board Acorn mark -->
+  <g transform="translate(64, 41)">
+    <path d="M-2 -19 C-1 -24 4 -26 7 -24 C5 -21 3 -19 2 -17 Z" fill="#93c5fd"/>
+    <path d="M-19 -8 C-19 -15 -10 -18 0 -18 C10 -18 19 -15 19 -8 C19 -4 14 -3 0 -3 C-14 -3 -19 -4 -19 -8 Z" fill="#ffffff"/>
+    <path d="M-14 -1 L14 -1 C14 11 7 19 0 22 C-7 19 -14 11 -14 -1 Z" fill="#dbeafe"/>
+  </g>
+  <text x="64" y="102" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="33" font-weight="800" letter-spacing="1.5" fill="#ffffff">SAT</text>
+</svg>
