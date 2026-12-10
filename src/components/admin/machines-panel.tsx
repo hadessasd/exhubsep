@@ -153,6 +153,10 @@ export function MachinesPanel() {
       status?: string;
       lastSeenAt?: string | null;
       hostname?: string | null;
+      ipv4?: string | null;
+      ipv6?: string | null;
+      approxLocation?: string | null;
+      clientFingerprint?: string | null;
     }>
   >([]);
 
@@ -652,6 +656,12 @@ export function MachinesPanel() {
                           ? ` · Seen ${new Date(k.lastSeenAt).toLocaleString()}`
                           : null}
                         {k.hostname ? ` · ${k.hostname}` : null}
+                        {k.ipv4 ? ` · ${k.ipv4}` : null}
+                        {k.ipv6 ? ` · ${k.ipv6}` : null}
+                        {k.approxLocation ? ` · ${k.approxLocation}` : null}
+                        {k.clientFingerprint
+                          ? ` · Mac ${k.clientFingerprint.slice(0, 12)}…`
+                          : null}
                       </div>
                     </div>
                     <div className="flex gap-1">

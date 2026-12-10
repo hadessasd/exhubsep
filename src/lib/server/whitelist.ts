@@ -60,6 +60,8 @@ export type MachineRow = {
   rawSerialNote: string | null;
   /** Client-provided approximate location (city / coords / free text). */
   approxLocation: string | null;
+  /** SHA-256 of the Mac hardware identity. Set on first successful activate. */
+  clientFingerprint: string | null;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -203,6 +205,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS machine_whitelist_hash_product_uidx
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS ipv6 TEXT`,
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT`,
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS billing_mode TEXT`,
+      `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS client_fingerprint TEXT`,
+      `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS client_nonce TEXT`,
     ]) {
       try {
         await sql.query(col);
@@ -248,6 +252,7 @@ function rowToMachine(r: Record<string, unknown>): MachineRow {
     stripeSessionId: (r.stripe_session_id as string) ?? null,
     rawSerialNote: (r.raw_serial_note as string) ?? null,
     approxLocation: (r.approx_location as string) ?? null,
+    clientFingerprint: (r.client_fingerprint as string) ?? null,
     createdAt: r.created_at
       ? new Date(r.created_at as string).toISOString()
       : undefined,
@@ -1248,6 +1253,10 @@ export type AuthKeyListRow = ManualAuthKeyRow & {
   hostname?: string | null;
   lastIp?: string | null;
   approxLocation?: string | null;
+  clientFingerprint?: string | null;
+  os?: string | null;
+  ipv4?: string | null;
+  ipv6?: string | null;
   effectiveStatus: "active" | "revoked" | "expired" | "pending" | string;
 };
 
@@ -1323,6 +1332,10 @@ export async function listAuthKeys(
       hostname: m.hostname,
       lastIp: m.lastIp,
       approxLocation: m.approxLocation,
+      clientFingerprint: m.clientFingerprint,
+      os: m.os,
+      ipv4: m.ipv4,
+      ipv6: m.ipv6,
     };
   });
 }
@@ -1412,12 +1425,12 @@ export async function findMachineByAuthKey(
   authKey: string,
 ): Promise<MachineRow | null> {
   await ensureMachineTable();
-  const token = authKey.trim();
-  if (!token) return null;
+  const token = authKey.replace(/\s+/g, "").toLowerCase();
+  if (!/^[0-9a-f]{48}$/.test(token)) return null;
   const sql = await getSql();
   const rows = (await sql`
     SELECT * FROM machine_whitelist
-    WHERE session_token = ${token}
+    WHERE lower(session_token) = ${token}
     LIMIT 1
   `) as Array<Record<string, unknown>>;
   return rows[0] ? rowToMachine(rows[0]) : null;
@@ -1437,6 +1450,9 @@ export type AuthKeyAuthorizeInput = {
   os?: string | null;
   ipv4?: string | null;
   ipv6?: string | null;
+  /** 64-hex SHA-256 from X-Client-Fingerprint. Bound on first activate. */
+  clientFingerprint?: string | null;
+  clientNonce?: string | null;
 };
 
 /** @deprecated kept for type compat — serial no longer used */
@@ -1447,8 +1463,16 @@ export type RedeemAuthInput = AuthKeyAuthorizeInput & {
 /**
  * Authorize by auth key alone (Stripe-issued or admin-generated).
  * Key stays active until admin revoke or expiry — NOT burned on use.
- * Optional hostname / ip / approxLocation are stored as last-seen metadata.
+ * HiddenMac posts category "sat" on every call; that does not reject
+ * an active act, gre, gmat, or proctor key.
  */
+function licenseExpiresAt(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime();
+  if (Number.isNaN(ms) || ms <= Date.now()) return null;
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
 export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<{
   ok: true;
   authorized: true;
@@ -1459,8 +1483,8 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
   keyName: string;
   expiresAt: string | null;
 }> {
-  const authKey = input.authKey?.trim() || "";
-  if (!authKey) throw new Error("authKey required");
+  const authKey = input.authKey?.replace(/\s+/g, "").toLowerCase() || "";
+  if (!/^[0-9a-f]{48}$/.test(authKey)) throw new Error("Invalid auth key");
 
   assertRedeemNotRateLimited(input.requestIp || undefined, authKey);
 
@@ -1503,29 +1527,20 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
     throw new Error(`Auth key status: ${machine.status}`);
   }
 
-  const keyCategory = normalizeWhitelistProductKey(machine.productKey);
-  const requested = resolveWhitelistProductKey({
-    productKey: input.productKey,
-    category: input.category,
-    exam: input.exam,
-    tier: input.tier,
-  });
-  const hasExplicit =
-    Boolean(input.category?.trim()) ||
-    Boolean(input.productKey?.trim()) ||
-    Boolean(input.exam?.trim());
-
-  if (hasExplicit && requested !== GENERAL_WHITELIST_KEY) {
-    const ok =
-      keyCategory === GENERAL_WHITELIST_KEY ||
-      keyCategory === requested;
-    if (!ok) {
-      recordRedeemFailure(input.requestIp || undefined, authKey);
-      throw new Error(
-        `Auth key is for category ${keyCategory}, not ${requested}`,
-      );
-    }
+  const fingerprint = (input.clientFingerprint || "").trim().toLowerCase();
+  const bound = (machine.clientFingerprint || "").trim().toLowerCase();
+  if (
+    fingerprint &&
+    /^[0-9a-f]{64}$/.test(fingerprint) &&
+    bound &&
+    bound !== fingerprint
+  ) {
+    throw new Error("Auth key is bound to another Mac");
   }
+  const nextFingerprint =
+    bound || (/^[0-9a-f]{64}$/.test(fingerprint) ? fingerprint : null);
+  const nonce = (input.clientNonce || "").trim().toLowerCase();
+  const nextNonce = /^[0-9a-f]{32}$/.test(nonce) ? nonce : null;
 
   const ip =
     (input.requestIp?.trim() || input.ip?.trim() || null) ?? null;
@@ -1544,10 +1559,12 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
       ipv6 = COALESCE(${ipv6}, ipv6),
       approx_location = COALESCE(${approx}, approx_location),
       os = COALESCE(${os}, os),
+      client_fingerprint = COALESCE(${nextFingerprint}, client_fingerprint),
+      client_nonce = COALESCE(${nextNonce}, client_nonce),
       last_seen_at = now(),
       updated_at = now()
     WHERE id = ${machine.id}
-      AND session_token = ${authKey}
+      AND lower(session_token) = ${authKey}
       AND status = 'active'
   `;
 
@@ -1566,7 +1583,7 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
     productKey: cat,
     category: cat,
     keyName: refreshed?.keyName ?? machine.keyName,
-    expiresAt: refreshed?.expiresAt ?? machine.expiresAt,
+    expiresAt: licenseExpiresAt(refreshed?.expiresAt ?? machine.expiresAt),
   };
 }
 
@@ -1585,10 +1602,11 @@ export function json(data: unknown, status = 200): Response {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
-      // Daemon may call from native app origin
+      date: new Date().toUTCString(),
       "access-control-allow-origin": "*",
       "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-allow-headers": "content-type",
+      "access-control-allow-headers":
+        "content-type, cache-control, x-client-nonce, x-client-timestamp, x-client-fingerprint",
     },
   });
 }
@@ -1606,7 +1624,7 @@ export function jsonError(err: unknown, status = 400): Response {
       : /too many/i.test(message)
         ? 429
         : status;
-  return json({ error: message, authorized: false }, code);
+  return json({ ok: false, error: message, authorized: false }, code);
 }
 
 export async function clientIp(request: Request): Promise<string | undefined> {

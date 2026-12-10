@@ -56,6 +56,10 @@ export const Route = createFileRoute("/api/whitelist/activate")({
             body.productKey ?? body.product_key ?? "",
           ).trim() || null;
 
+          const fingerprint =
+            request.headers.get("x-client-fingerprint")?.trim() || null;
+          const nonce = request.headers.get("x-client-nonce")?.trim() || null;
+
           if (!authKey) {
             return jsonError("authKey required", 400);
           }
@@ -80,12 +84,14 @@ export const Route = createFileRoute("/api/whitelist/activate")({
             os,
             ipv4: ipv4 || seen.ipv4,
             ipv6: ipv6 || seen.ipv6,
+            clientFingerprint: fingerprint,
+            clientNonce: nonce,
           });
 
           return json({
-            ok: result.ok,
-            authorized: result.authorized,
-            status: result.status,
+            ok: true,
+            authorized: true,
+            status: "active",
             keyId: result.keyId,
             productKey: result.productKey,
             category: result.category,
@@ -95,8 +101,10 @@ export const Route = createFileRoute("/api/whitelist/activate")({
             publicIp: seen.publicIp,
             ipv4: ipv4 || seen.ipv4,
             ipv6: ipv6 || seen.ipv6,
+            approxLocation: approxLocation || null,
+            os: os || "macos",
             message:
-              "Authorized by auth key. Key remains active until revoked or expired. Use the same authKey on subsequent verify calls.",
+              "Authorized by auth key. Key remains active until revoked or expired.",
           });
         } catch (err) {
           const message =
@@ -106,9 +114,9 @@ export const Route = createFileRoute("/api/whitelist/activate")({
               ? 429
               : message.includes("Invalid")
                 ? 401
-                : message.includes("revoked") ||
-                    message.includes("expired") ||
-                    message.includes("category")
+                : message.includes("bound") ||
+                    message.includes("revoked") ||
+                    message.includes("expired")
                   ? 403
                   : 400;
           return jsonError(message, status);

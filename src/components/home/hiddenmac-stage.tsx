@@ -1,171 +1,314 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type HubConfig = {
   name: string;
   src: string;
+  color: string;
   orbit: number;
   angle: number;
   speed: number;
-  w: number;
-  h: number;
+  size: number;
 };
 
 const HUBS: HubConfig[] = [
-  { name: "SAT", src: "/brands/orbit/sat.jpg", orbit: 0, angle: 0.4, speed: 0.0022, w: 118, h: 58 },
-  { name: "ACT", src: "/brands/orbit/act.jpg", orbit: 0, angle: 3.55, speed: 0.0022, w: 118, h: 58 },
-  { name: "Respondus", src: "/brands/orbit/respondus.jpg", orbit: 1, angle: 0.15, speed: -0.0015, w: 96, h: 46 },
-  { name: "Honorlock", src: "/brands/orbit/honorlock.jpg", orbit: 1, angle: 1.7, speed: -0.0015, w: 96, h: 46 },
-  { name: "Safe Exam Browser", src: "/brands/orbit/seb.jpg", orbit: 1, angle: 3.25, speed: -0.0015, w: 86, h: 46 },
-  { name: "Examplify", src: "/brands/orbit/examplify.jpg", orbit: 1, angle: 4.8, speed: -0.0015, w: 96, h: 46 },
-  { name: "Proctorio", src: "/brands/orbit/proctorio.jpg", orbit: 2, angle: 0.55, speed: 0.00105, w: 84, h: 42 },
-  { name: "ProctorU", src: "/brands/proctoru.svg", orbit: 2, angle: 1.6, speed: 0.00105, w: 84, h: 42 },
-  { name: "Examity", src: "/brands/examity.svg", orbit: 2, angle: 2.65, speed: 0.00105, w: 84, h: 42 },
-  { name: "Pearson", src: "/brands/pearson.svg", orbit: 2, angle: 3.7, speed: 0.00105, w: 80, h: 42 },
-  { name: "Canvas", src: "/brands/canvas.svg", orbit: 2, angle: 4.75, speed: 0.00105, w: 80, h: 42 },
-  { name: "Microsoft", src: "/brands/orbit/microsoft.jpg", orbit: 2, angle: 5.8, speed: 0.00105, w: 84, h: 42 },
+  { name: "SAT", src: "/brands/orbit/sat.jpg", color: "#3b82f6", orbit: 0, angle: 0.35, speed: 0.0018, size: 1.55 },
+  { name: "ACT", src: "/brands/orbit/act.jpg", color: "#ef4444", orbit: 0, angle: 3.5, speed: 0.0018, size: 1.55 },
+  { name: "Respondus", src: "/brands/orbit/respondus.jpg", color: "#e5e7eb", orbit: 1, angle: 0.1, speed: -0.0012, size: 1.05 },
+  { name: "Honorlock", src: "/brands/orbit/honorlock.jpg", color: "#a78bfa", orbit: 1, angle: 1.7, speed: -0.0012, size: 1.05 },
+  { name: "Safe Exam Browser", src: "/brands/orbit/seb.jpg", color: "#fb923c", orbit: 1, angle: 3.3, speed: -0.0012, size: 1.05 },
+  { name: "Examplify", src: "/brands/orbit/examplify.jpg", color: "#38bdf8", orbit: 1, angle: 4.9, speed: -0.0012, size: 1.05 },
+  { name: "Proctorio", src: "/brands/orbit/proctorio.jpg", color: "#a3e635", orbit: 2, angle: 0.4, speed: 0.0009, size: 0.96 },
+  { name: "ProctorU", src: "/brands/proctoru.svg", color: "#2dd4bf", orbit: 2, angle: 1.45, speed: 0.0009, size: 0.96 },
+  { name: "Examity", src: "/brands/examity.svg", color: "#c084fc", orbit: 2, angle: 2.5, speed: 0.0009, size: 0.96 },
+  { name: "Pearson", src: "/brands/pearson.svg", color: "#38bdf8", orbit: 2, angle: 3.55, speed: 0.0009, size: 0.96 },
+  { name: "Canvas", src: "/brands/canvas.svg", color: "#fb7185", orbit: 2, angle: 4.6, speed: 0.0009, size: 0.96 },
+  { name: "Microsoft", src: "/brands/orbit/microsoft.jpg", color: "#7dd3fc", orbit: 2, angle: 5.65, speed: 0.0009, size: 0.96 },
 ];
 
-const RADII = [0.34, 0.56, 0.8];
+const RADII = [168, 286, 418];
+
+type Hub = HubConfig & {
+  img: HTMLImageElement | null;
+  screenX: number;
+  screenY: number;
+  depth: number;
+  scale: number;
+};
 
 export function HiddenMacStage() {
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const ringRefs = useRef<Array<SVGEllipseElement | null>>([]);
-  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const lineRefs = useRef<Array<SVGPathElement | null>>([]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pausedRef = useRef(false);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const angles = HUBS.map((h) => h.angle);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let sceneScale = 1;
+    let centerX = 0;
+    let centerY = 0;
     let frame = 0;
-    let last = performance.now();
+    const pointer = { nx: 0, ny: 0 };
 
-    function tick(now: number) {
-      const dt = Math.min(40, now - last);
-      last = now;
-      const width = box.clientWidth || 640;
-      const height = box.clientHeight || 480;
-      const scale = width < 700 ? 0.72 : 1;
-      const cx = width / 2;
-      const cy = height * 0.5;
-      const unit = Math.min(width, height) * (width < 700 ? 0.4 : 0.46);
-      const tilt = 0.62;
-      RADII.forEach((factor, i) => {
-        const ring = ringRefs.current[i];
-        if (!ring) return;
-        ring.setAttribute("cx", String(cx));
-        ring.setAttribute("cy", String(cy));
-        ring.setAttribute("rx", String(factor * unit));
-        ring.setAttribute("ry", String(factor * unit * tilt));
-      });
+    const hubs: Hub[] = HUBS.map((cfg) => ({
+      ...cfg,
+      img: null,
+      screenX: 0,
+      screenY: 0,
+      depth: 0,
+      scale: 1,
+    }));
 
-      HUBS.forEach((hub, i) => {
-        angles[i] += hub.speed * (dt / 16);
-        const radius = RADII[hub.orbit]! * unit;
-        const w = hub.w * scale;
-        const h = hub.h * scale;
-        const x = cx + Math.cos(angles[i]!) * radius;
-        const y = cy + Math.sin(angles[i]!) * radius * tilt;
-        const card = cardRefs.current[i];
-        if (card) {
-          card.style.width = `${w}px`;
-          card.style.height = `${h}px`;
-          card.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px)`;
-        }
-        const line = lineRefs.current[i];
-        if (line) {
-          const dx = x - cx;
-          const dy = y - cy;
-          const dist = Math.hypot(dx, dy) || 1;
-          const ux = dx / dist;
-          const uy = dy / dist;
-          const x1 = cx + ux * 42 * scale;
-          const y1 = cy + uy * 30 * scale;
-          const x2 = x - ux * (w * 0.46);
-          const y2 = y - uy * (h * 0.46);
-          const bow = Math.sin(angles[i]!) * 14;
-          line.setAttribute(
-            "d",
-            `M${x1},${y1} Q${(x1 + x2) / 2 - uy * bow},${(y1 + y2) / 2 + ux * bow} ${x2},${y2}`,
-          );
-        }
-      });
-      frame = requestAnimationFrame(tick);
+    hubs.forEach((hub) => {
+      const img = new Image();
+      img.src = hub.src;
+      img.onload = () => {
+        hub.img = img;
+      };
+    });
+
+    function resize() {
+      const parent = canvas.parentElement;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = parent?.clientWidth || 960;
+      height = parent?.clientHeight || 600;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      centerX = width * 0.5;
+      centerY = height * 0.54;
+      sceneScale = Math.max(0.46, Math.min(1.15, Math.min(width / 1080, height / 560)));
     }
 
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    function place(hub: Hub, tilt: number) {
+      const radius = RADII[hub.orbit]! * sceneScale;
+      const ang = hub.angle;
+      const rawX = Math.cos(ang) * radius;
+      const rawY = Math.sin(ang) * radius * tilt;
+      hub.screenX = centerX + rawX;
+      hub.screenY = centerY + rawY;
+      hub.depth = Math.sin(ang);
+      hub.scale = (0.82 + (hub.depth + 1) * 0.16) * sceneScale * hub.size;
+    }
+
+    function drawBackdrop() {
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, "#070b16");
+      sky.addColorStop(1, "#10182b");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+      const glow = ctx.createRadialGradient(centerX, centerY, 20, centerX, centerY, 280 * sceneScale);
+      glow.addColorStop(0, "rgba(37,99,235,0.28)");
+      glow.addColorStop(1, "rgba(37,99,235,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function drawRings(tilt: number) {
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      RADII.forEach((base, i) => {
+        const r = base * sceneScale;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * tilt, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = i === 0 ? "rgba(96,165,250,0.55)" : "rgba(148,163,184,0.28)";
+        ctx.lineWidth = i === 0 ? 1.6 : 1;
+        ctx.setLineDash(i === 0 ? [] : [5, 8]);
+        ctx.stroke();
+      });
+      ctx.restore();
+      ctx.setLineDash([]);
+    }
+
+    function drawTether(hub: Hub) {
+      const dx = hub.screenX - centerX;
+      const dy = hub.screenY - centerY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const x1 = centerX + ux * 46 * sceneScale;
+      const y1 = centerY + uy * 28 * sceneScale;
+      const x2 = hub.screenX - ux * 36 * hub.scale;
+      const y2 = hub.screenY - uy * 16 * hub.scale;
+      const bow = hub.depth * 18 * sceneScale;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo((x1 + x2) / 2 - uy * bow, (y1 + y2) / 2 + ux * bow, x2, y2);
+      ctx.strokeStyle = hub.color;
+      ctx.globalAlpha = 0.35 + (hub.depth + 1) * 0.25;
+      ctx.lineWidth = 1.4 * sceneScale;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function drawHub(hub: Hub) {
+      const w = 86 * hub.scale;
+      const h = 42 * hub.scale;
+      const x = hub.screenX - w / 2;
+      const y = hub.screenY - h / 2;
+      const fade = 0.55 + (hub.depth + 1) * 0.22;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fade);
+      ctx.shadowColor = hub.color;
+      ctx.shadowBlur = 18 * sceneScale;
+      roundRect(ctx, x, y, w, h, 10 * sceneScale);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = hub.color;
+      ctx.stroke();
+      ctx.save();
+      roundRect(ctx, x + 3, y + 3, w - 6, h - 6, 8 * sceneScale);
+      ctx.clip();
+      if (hub.img && hub.img.width) {
+        const ir = hub.img.width / hub.img.height;
+        const maxW = w - 12;
+        const maxH = h - 10;
+        let dw = maxW;
+        let dh = dw / ir;
+        if (dh > maxH) {
+          dh = maxH;
+          dw = dh * ir;
+        }
+        ctx.drawImage(hub.img, hub.screenX - dw / 2, hub.screenY - dh / 2, dw, dh);
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawCore() {
+      const s = sceneScale;
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.fillStyle = "rgba(15,23,42,0.55)";
+      ctx.beginPath();
+      ctx.ellipse(0, 34 * s, 70 * s, 16 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(59,130,246,0.22)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 74 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#60a5fa";
+      ctx.strokeStyle = "#dbeafe";
+      ctx.lineWidth = 2.5 * s;
+      roundRect(ctx, -36 * s, -40 * s, 72 * s, 44 * s, 7 * s);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#eff6ff";
+      roundRect(ctx, -30 * s, -34 * s, 60 * s, 32 * s, 4 * s);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-50 * s, 6 * s);
+      ctx.lineTo(50 * s, 6 * s);
+      ctx.lineTo(62 * s, 20 * s);
+      ctx.lineTo(-62 * s, 20 * s);
+      ctx.closePath();
+      ctx.fillStyle = "#2563eb";
+      ctx.fill();
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = `700 ${Math.max(11, 12 * s)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("HiddenMac", 0, 38 * s);
+      ctx.restore();
+    }
+
+    function frameDraw() {
+      const tilt = 0.46 + pointer.ny * 0.04;
+      if (!pausedRef.current) {
+        hubs.forEach((hub) => {
+          hub.angle += hub.speed;
+        });
+      }
+      centerX = width * 0.5 + pointer.nx * 10;
+      centerY = height * 0.54 + pointer.ny * 6;
+      drawBackdrop();
+      drawRings(tilt);
+      hubs.forEach((hub) => place(hub, tilt));
+      const sorted = [...hubs].sort((a, b) => a.depth - b.depth);
+      const back = sorted.filter((hub) => hub.depth < 0.05);
+      const front = sorted.filter((hub) => hub.depth >= 0.05);
+      back.forEach(drawTether);
+      back.forEach(drawHub);
+      drawCore();
+      front.forEach(drawTether);
+      front.forEach(drawHub);
+      frame = requestAnimationFrame(frameDraw);
+    }
+
+    const onMove = (event: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / width - 0.5) * 2));
+      pointer.ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / height - 0.5) * 2));
+    };
+    const onLeave = () => {
+      pointer.nx = 0;
+      pointer.ny = 0;
+    };
+    resize();
+    frame = requestAnimationFrame(frameDraw);
+    window.addEventListener("resize", resize);
+    canvas.addEventListener("mousemove", onMove);
+    canvas.addEventListener("mouseleave", onLeave);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      canvas.removeEventListener("mousemove", onMove);
+      canvas.removeEventListener("mouseleave", onLeave);
+    };
   }, []);
 
   return (
     <div className="relative">
-      <div
-        ref={boxRef}
-        className="relative mx-auto h-[540px] w-full overflow-hidden sm:h-[480px]"
-        aria-label="HiddenMac hooked to SAT, ACT, and proctor apps"
-      >
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-2xl" />
-        <svg className="absolute inset-0 h-full w-full" aria-hidden>
-          {RADII.map((factor, i) => (
-            <ellipse
-              key={factor}
-              ref={(node) => {
-                ringRefs.current[i] = node;
-              }}
-              fill="none"
-              stroke={i === 0 ? "rgba(37,99,235,0.4)" : "rgba(100,116,139,0.4)"}
-              strokeWidth={i === 0 ? 1.6 : 1}
-              strokeDasharray={i === 0 ? undefined : "4 7"}
-            />
-          ))}
-          {HUBS.map((hub, i) => (
-            <path
-              key={hub.name}
-              ref={(node) => {
-                lineRefs.current[i] = node;
-              }}
-              fill="none"
-              stroke="rgba(37,99,235,0.55)"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeDasharray="5 7"
-            >
-              <animate attributeName="stroke-dashoffset" from="48" to="0" dur="1.6s" repeatCount="indefinite" />
-            </path>
-          ))}
-        </svg>
-
-        <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 text-center">
-          <div className="mx-auto w-[92px] rounded-2xl border border-blue-700 bg-blue-500 px-2 py-2 shadow-lg">
-            <div className="h-10 rounded-md bg-blue-50" />
-            <div className="mx-auto mt-1 h-2 w-14 rounded-b-md bg-blue-700" />
-          </div>
-          <p className="mt-1 text-[11px] font-bold text-fg">HiddenMac</p>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">Isolated</p>
+      <div className="relative h-[680px] overflow-hidden rounded-3xl border border-slate-700 bg-[#070b16] shadow-[0_24px_70px_-28px_rgba(2,6,23,0.85)] sm:h-[600px]">
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 h-full w-full"
+          aria-label="HiddenMac orbiting SAT, ACT, and proctor apps"
+        />
+        <div className="pointer-events-none absolute left-4 top-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-300">HiddenMac</p>
+          <p className="text-xs text-slate-400">Isolated from the host</p>
         </div>
-
-        {HUBS.map((hub, i) => (
-          <div
-            key={hub.name}
-            ref={(node) => {
-              cardRefs.current[i] = node;
-            }}
-            className="absolute left-0 top-0 z-20 flex items-center justify-center rounded-xl border border-border bg-white shadow-md"
-            style={{ width: hub.w, height: hub.h }}
-            title={hub.name}
-          >
-            <img
-              src={hub.src}
-              alt={hub.name}
-              className="h-[78%] w-[86%] object-contain"
-              draggable={false}
-            />
-          </div>
-        ))}
+        <button
+          type="button"
+          className="absolute right-4 top-4 rounded-full border border-slate-600 bg-slate-900/80 px-3 py-1 text-[11px] font-semibold text-slate-200"
+          onClick={() => {
+            pausedRef.current = !pausedRef.current;
+            setPaused(pausedRef.current);
+          }}
+        >
+          {paused ? "Resume" : "Pause"}
+        </button>
       </div>
-      <p className="mx-auto mt-1 max-w-2xl text-center text-sm leading-relaxed text-fg-muted">
+      <p className="mx-auto mt-3 max-w-2xl text-center text-sm leading-relaxed text-fg-muted">
         HiddenMac hooks each exam app into its own machine. The host stays outside that machine, so the cursor can answer inside the app.
       </p>
     </div>
   );
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
 }
