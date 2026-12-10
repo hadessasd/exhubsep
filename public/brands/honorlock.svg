@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 80">
+  <rect width="280" height="80" fill="#ffffff"/>
+  <g transform="translate(18,16)">
+    <path d="M22 18v-5a10 10 0 0 0-20 0v5" fill="none" stroke="#5b21b6" stroke-width="3.4" stroke-linecap="round"/>
+    <rect x="4" y="18" width="36" height="28" rx="6" fill="#5b21b6"/>
+    <circle cx="22" cy="30" r="3" fill="#ffffff"/>
+  </g>
+  <text x="70" y="50" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="700" fill="#5b21b6">honorlock</text>
+</svg>
