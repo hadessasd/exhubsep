@@ -220,6 +220,7 @@ export function MachinesPanel() {
         body: JSON.stringify({
           action: "create",
           category: genCategory,
+          keyName: genNote.trim() || undefined,
           note: genNote.trim() || undefined,
           expiresAt: genExpires.trim() || null,
         }),
@@ -698,7 +699,18 @@ export function MachinesPanel() {
                 value={genCategory}
                 onChange={(e) => setGenCategory(e.target.value)}
               >
-                {(["sat", "act", "gre", "gmat", "proctor"] as const).map((c) => (
+                {Array.from(
+                  new Set([
+                    "sat",
+                    "act",
+                    "gre",
+                    "gmat",
+                    "proctor",
+                    ...packages
+                      .map((p) => p.category)
+                      .filter((c) => c && c !== "general"),
+                  ]),
+                ).map((c) => (
                   <option key={c} value={c}>
                     {c.toUpperCase()}
                   </option>

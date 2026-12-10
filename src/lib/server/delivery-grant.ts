@@ -74,6 +74,24 @@ export function buyerDeliveryPath(assetId: string, ttlSec?: number): string {
   return `/api/delivery/file/${encodeURIComponent(assetId)}?grant=${encodeURIComponent(grant)}`;
 }
 
+/** Never hand a raw Drive/http link to the page. Buyers get a short-lived grant instead. */
+export function buyerFileUrl(asset: {
+  id: string;
+  hasFileBlob?: boolean;
+  fileUrl?: string | null;
+  externalUrl?: string | null;
+}): string | null {
+  const raw = (asset.fileUrl || asset.externalUrl || "").trim();
+  if (
+    asset.hasFileBlob ||
+    raw.startsWith("disk:") ||
+    /^https?:\/\//i.test(raw)
+  ) {
+    return buyerDeliveryPath(asset.id);
+  }
+  return raw || null;
+}
+
 /**
  * If `url` points at our delivery blob route, attach a fresh grant.
  * External links (Drive, Dropbox, etc.) are returned unchanged.

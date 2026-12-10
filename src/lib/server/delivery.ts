@@ -2,11 +2,40 @@
  * Service projects (research/internship progress) + delivery assets (bypass files / proctor steps).
  */
 import { randomBytes } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdir, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Readable } from "node:stream";
 import { getSql } from "@/lib/db";
 import { ensureStripeTables } from "@/lib/server/stripe-payments";
 
 function uid(prefix: string) {
   return `${prefix}_${randomBytes(10).toString("hex")}`;
+}
+
+export const MAC_APP_SCOPE = "macos-app";
+export const MAC_APP_FILE = "HiddenMac.zip";
+
+export const MAC_APP_INSTRUCTIONS = [
+  "Unzip the download. The app must be named HiddenMac.app — not HiddenMac (1).app or any other name.",
+  "Open HiddenMac and enter your auth key first.",
+  "If macOS says it cannot verify the app is free of malware: open System Settings, then Privacy & Security, scroll to the bottom, and click Allow Anyway.",
+  "If the app will not open: open Terminal and paste the command below. The app name must be HiddenMac.",
+].join("\n\n");
+
+export const MAC_APP_STEPS =
+  'A=$(find /Applications ~/Desktop ~/Downloads -maxdepth 3 -name HiddenMac.app -type d 2>/dev/null | head -n1); [ -n "$A" ] && { xattr -cr "$A"; chmod -R +x "$A/Contents/MacOS" "$A/Contents/Resources/tools" "$A/Contents/Resources/scripts" 2>/dev/null; open "$A"; }';
+
+export function macAppDiskPath(): string {
+  return path.join(process.cwd(), "data", MAC_APP_FILE);
+}
+
+function diskNameFromUrl(url: string | null | undefined): string | null {
+  const raw = (url || "").trim();
+  if (!raw.startsWith("disk:")) return null;
+  const name = path.basename(raw.slice(5));
+  if (!/^[A-Za-z0-9._-]+\.zip$/.test(name)) return null;
+  return name;
 }
 
 export type ServiceProject = {
@@ -90,7 +119,10 @@ function rowAsset(r: Record<string, unknown>): DeliveryAsset {
     instructions: (r.instructions as string) ?? null,
     fileName: (r.file_name as string) ?? null,
     fileMime: (r.file_mime as string) ?? null,
-    hasFileBlob: Boolean(r.file_data),
+    hasFileBlob:
+      Boolean(r.file_data) ||
+      String(r.file_url ?? "").startsWith("disk:") ||
+      String(r.external_url ?? "").startsWith("disk:"),
     updatedAt: r.updated_at
       ? new Date(r.updated_at as string).toISOString()
       : undefined,
@@ -200,6 +232,7 @@ export async function updateServiceProject(input: {
 export async function listDeliveryAssets(): Promise<DeliveryAsset[]> {
   await ensureStripeTables();
   await ensureDeliveryExtraColumns();
+  await ensureDefaultMacApp();
   const sql = await getSql();
   // Omit file_data blob from list queries (only flag presence)
   const rows = (await sql`
@@ -229,6 +262,109 @@ async function ensureDeliveryExtraColumns(): Promise<void> {
         /* exists */
       }
     }
+  }
+}
+
+export async function ensureDefaultMacApp(): Promise<void> {
+  await ensureStripeTables();
+  await ensureDeliveryExtraColumns();
+  const link =
+    "https://drive.google.com/file/d/1Eyav5fHCRMHrfobAood79aCwtIQiZeMP/view?usp=sharing";
+  const defaults = [
+    {
+      scopeKey: "sat-all-all",
+      label: "SAT · all packages",
+      category: "sat",
+      tier: "all",
+    },
+    {
+      scopeKey: "act-all-all",
+      label: "ACT · all packages",
+      category: "act",
+      tier: "all",
+    },
+    {
+      scopeKey: "proctor-universal",
+      label: "Proctor · all tools",
+      category: "proctor",
+      tier: null as string | null,
+    },
+  ];
+  const sql = await getSql();
+  for (const item of defaults) {
+    const existing = (await sql`
+      SELECT id, file_url, external_url, file_data
+      FROM delivery_assets WHERE scope_key = ${item.scopeKey} LIMIT 1
+    `) as Array<Record<string, unknown>>;
+    const row = existing[0];
+    const current = String(row?.file_url || row?.external_url || "");
+    const hasBlob = Boolean(row?.file_data);
+    if (!row) {
+      await upsertDeliveryAsset({
+        scopeKey: item.scopeKey,
+        label: item.label,
+        category: item.category,
+        tier: item.tier,
+        os: null,
+        fileUrl: link,
+        externalUrl: link,
+        message:
+          "Download unlocks after payment. Unzip, then enter your auth key in HiddenMac.",
+        instructions: MAC_APP_INSTRUCTIONS,
+        steps: MAC_APP_STEPS,
+        fileName: "HiddenMac",
+      });
+      continue;
+    }
+    if (!hasBlob && (current.startsWith("disk:") || current === "")) {
+      await sql`
+        UPDATE delivery_assets SET
+          file_url = ${link},
+          external_url = ${link},
+          instructions = COALESCE(instructions, ${MAC_APP_INSTRUCTIONS}),
+          steps = COALESCE(steps, ${MAC_APP_STEPS}),
+          updated_at = now()
+        WHERE id = ${String(row.id)}
+      `;
+    }
+  }
+}
+
+export async function replaceMacAppZip(bytes: Buffer): Promise<void> {
+  if (!bytes.length) throw new Error("Empty file");
+  if (bytes.length > 180 * 1024 * 1024) throw new Error("Zip is larger than 180MB");
+  const dir = path.dirname(macAppDiskPath());
+  await mkdir(dir, { recursive: true });
+  await writeFile(macAppDiskPath(), bytes);
+  await ensureDefaultMacApp();
+  const sql = await getSql();
+  const diskUrl = `disk:${MAC_APP_FILE}`;
+  for (const scope of ["sat-all-all", "act-all-all", "proctor-universal"]) {
+    await sql`
+      UPDATE delivery_assets SET
+        file_url = ${diskUrl},
+        external_url = ${diskUrl},
+        file_name = ${MAC_APP_FILE},
+        file_mime = 'application/zip',
+        file_data = NULL,
+        updated_at = now()
+      WHERE scope_key = ${scope}
+    `;
+  }
+}
+
+export async function openDiskDelivery(
+  fileUrl: string | null,
+): Promise<{ stream: ReadableStream; size: number; name: string } | null> {
+  const name = diskNameFromUrl(fileUrl);
+  if (!name) return null;
+  const full = path.join(process.cwd(), "data", name);
+  try {
+    const info = await stat(full);
+    const web = Readable.toWeb(createReadStream(full)) as ReadableStream;
+    return { stream: web, size: info.size, name };
+  } catch {
+    return null;
   }
 }
 
@@ -372,6 +508,13 @@ export async function deleteDeliveryAsset(id: string): Promise<void> {
  * Proctor / lockdown tools: shared universal pack
  *   proctor-universal-{os} → proctor-universal (category-wide, not per-exam)
  */
+function hasDownload(asset: DeliveryAsset): boolean {
+  return (
+    asset.hasFileBlob ||
+    Boolean((asset.fileUrl || asset.externalUrl || "").trim())
+  );
+}
+
 export async function resolveDeliveryAssets(opts: {
   productKey: string;
   exam?: string | null;
@@ -386,6 +529,14 @@ export async function resolveDeliveryAssets(opts: {
   const tier = (opts.tier || "").toLowerCase();
   const os = (opts.os || "").toLowerCase();
   const key = opts.productKey.toLowerCase();
+  if (
+    opts.kind === "research" ||
+    opts.kind === "internship" ||
+    key === "research" ||
+    key === "internship"
+  ) {
+    return [];
+  }
   const isProctor =
     opts.kind === "proctor" ||
     opts.kind === "tools" ||
@@ -406,12 +557,10 @@ export async function resolveDeliveryAssets(opts: {
         else if (sk === `proctor-${key}` || sk === key) score = 40;
         return { a, score };
       })
-      .filter((x) => x.score > 0)
+      .filter((x) => x.score > 0 && hasDownload(x.a))
       .sort((a, b) => b.score - a.score);
     if (scored.length) return [scored[0]!.a];
-    return all.filter((a) =>
-      ["proctor-universal", "universal"].includes(a.scopeKey.toLowerCase()),
-    );
+    return [];
   }
 
   const scored = all
@@ -427,7 +576,7 @@ export async function resolveDeliveryAssets(opts: {
       else score = 0;
       return { a, score };
     })
-    .filter((x) => x.score > 0)
+    .filter((x) => x.score > 0 && hasDownload(x.a))
     .sort((a, b) => b.score - a.score);
 
   if (!scored.length) return [];
@@ -450,6 +599,7 @@ export async function resolveDeliveryAssetsBothOs(opts: {
 
 /** Suggested scope keys for admin UI */
 export const DELIVERY_SCOPE_PRESETS = [
+  { scopeKey: "macos-app", label: "HiddenMac · all software · macOS" },
   { scopeKey: "sat-pro-macos", label: "SAT Pro · macOS" },
   { scopeKey: "sat-pro-windows", label: "SAT Pro · Windows" },
   { scopeKey: "sat-premium-macos", label: "SAT Premium · macOS" },

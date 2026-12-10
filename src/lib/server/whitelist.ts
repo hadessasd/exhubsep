@@ -491,6 +491,66 @@ export async function deleteMachine(id: string): Promise<void> {
   await sql`DELETE FROM machine_whitelist WHERE id = ${id}`;
 }
 
+/** Serial registrations only (rows with a stored serial hash). Auth-key rows are excluded. */
+export async function listSerialRecords(): Promise<MachineRow[]> {
+  await ensureMachineTable();
+  const sql = await getSql();
+  const rows = (await sql`
+    SELECT * FROM machine_whitelist
+    WHERE COALESCE(machine_id_hash, '') <> ''
+    ORDER BY created_at DESC
+    LIMIT 2000
+  `) as Array<Record<string, unknown>>;
+  return rows.map(rowToMachine);
+}
+
+export async function setMachineStatus(
+  id: string,
+  status: string,
+): Promise<MachineRow> {
+  const next = status.trim().toLowerCase();
+  if (!["active", "pending", "blocked", "expired"].includes(next)) {
+    throw new Error("Unknown status");
+  }
+  await ensureMachineTable();
+  const sql = await getSql();
+  await sql`
+    UPDATE machine_whitelist
+    SET status = ${next}, updated_at = now()
+    WHERE id = ${id}
+  `;
+  const row = await getMachineById(id);
+  if (!row) throw new Error("Serial not found");
+  return row;
+}
+
+/** Delete every pending serial registration. Does not touch auth keys. */
+export async function clearPendingSerials(): Promise<number> {
+  await ensureMachineTable();
+  const sql = await getSql();
+  const rows = (await sql`
+    DELETE FROM machine_whitelist
+    WHERE status = 'pending'
+      AND COALESCE(machine_id_hash, '') <> ''
+    RETURNING id
+  `) as Array<{ id: string }>;
+  return rows.length;
+}
+
+/** Mark every pending serial registration active. */
+export async function approvePendingSerials(): Promise<number> {
+  await ensureMachineTable();
+  const sql = await getSql();
+  const rows = (await sql`
+    UPDATE machine_whitelist
+    SET status = 'active', updated_at = now()
+    WHERE status = 'pending'
+      AND COALESCE(machine_id_hash, '') <> ''
+    RETURNING id
+  `) as Array<{ id: string }>;
+  return rows.length;
+}
+
 export async function regenerateToken(id: string): Promise<MachineRow> {
   await ensureMachineTable();
   const sql = await getSql();

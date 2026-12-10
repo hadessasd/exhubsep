@@ -21,6 +21,7 @@ import {
 import { ProductCard } from "@/components/products/product-card";
 import { CategoryShowcaseVideo } from "@/components/home/category-showcase-video";
 import { Reveal } from "@/components/home/reveal";
+import { HiddenMacStage } from "@/components/home/hiddenmac-stage";
 import { TierComparison } from "@/components/home/tier-comparison";
 import {
   ArrowRight,
@@ -56,6 +57,7 @@ export const Route = createFileRoute("/")({
 });
 
 const SECTION_NAV = [
+  { id: "section-hiddenmac", label: "HiddenMac" },
   { id: "section-sat", label: "SAT" },
   { id: "section-act", label: "ACT" },
   { id: "section-gre", label: "GRE" },
@@ -94,7 +96,10 @@ function HomePage() {
   return (
     <Shell isAdmin={isAdmin}>
       <div className="pb-12 pt-6 sm:pt-10">
-        <HeroSearch />
+        <HiddenMacStage />
+        <div className="mt-8">
+          <HeroSearch />
+        </div>
 
         {/* Prominent Telegram */}
         <Reveal className="mx-auto mt-7 max-w-6xl px-4 sm:px-6">

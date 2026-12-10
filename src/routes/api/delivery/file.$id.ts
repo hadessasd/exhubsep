@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getDeliveryAssetById } from "@/lib/server/delivery";
+import { getDeliveryAssetById, openDiskDelivery } from "@/lib/server/delivery";
 import { verifyDeliveryGrant } from "@/lib/server/delivery-grant";
 import { requireAdminFromRequest } from "@/lib/server/whitelist";
 
@@ -25,23 +25,43 @@ export const Route = createFileRoute("/api/delivery/file/$id")({
             return new Response("Forbidden", { status: 403 });
           }
           const asset = await getDeliveryAssetById(params.id);
-          if (!asset?.fileData) {
-            return new Response("File not found", { status: 404 });
+          const raw = (asset?.externalUrl || asset?.fileUrl || "").trim();
+          if (asset?.fileData) {
+            const buf = Buffer.from(asset.fileData, "base64");
+            const headers = new Headers({
+              "content-type": asset.fileMime || "application/octet-stream",
+              "content-length": String(buf.length),
+              "cache-control": "private, no-store",
+            });
+            if (asset.fileName) {
+              const safeName = asset.fileName.replace(/["\r\n]/g, "");
+              headers.set(
+                "content-disposition",
+                `attachment; filename="${safeName}"`,
+              );
+            }
+            return new Response(buf, { status: 200, headers });
           }
-          const buf = Buffer.from(asset.fileData, "base64");
-          const headers = new Headers({
-            "content-type": asset.fileMime || "application/octet-stream",
-            "content-length": String(buf.length),
-            "cache-control": "private, no-store",
-          });
-          if (asset.fileName) {
-            const safeName = asset.fileName.replace(/["\r\n]/g, "");
-            headers.set(
-              "content-disposition",
-              `attachment; filename="${safeName}"`,
-            );
+          const disk = await openDiskDelivery(raw);
+          if (disk) {
+            const headers = new Headers({
+              "content-type": "application/zip",
+              "content-length": String(disk.size),
+              "cache-control": "private, no-store",
+              "content-disposition": `attachment; filename="${disk.name}"`,
+            });
+            return new Response(disk.stream, { status: 200, headers });
           }
-          return new Response(buf, { status: 200, headers });
+          if (/^https:\/\//i.test(raw)) {
+            return new Response(null, {
+              status: 302,
+              headers: {
+                location: raw,
+                "cache-control": "private, no-store",
+              },
+            });
+          }
+          return new Response("File not found", { status: 404 });
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Error";
           return new Response(msg, { status: 400 });

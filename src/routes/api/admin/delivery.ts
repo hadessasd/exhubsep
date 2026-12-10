@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   deleteDeliveryAsset,
   listDeliveryAssets,
+  replaceMacAppZip,
   upsertDeliveryAsset,
   DELIVERY_SCOPE_PRESETS,
   deliveryDownloadPath,
@@ -41,6 +42,12 @@ export const Route = createFileRoute("/api/admin/delivery")({
       POST: async ({ request }) => {
         try {
           await requireAdminFromRequest(request);
+          const url = new URL(request.url);
+          if (url.searchParams.get("disk") === "1") {
+            const bytes = Buffer.from(await request.arrayBuffer());
+            await replaceMacAppZip(bytes);
+            return json({ ok: true, bytes: bytes.length, fileName: "HiddenMac.zip" });
+          }
           const body = (await request.json()) as {
             scopeKey?: string;
             label?: string;

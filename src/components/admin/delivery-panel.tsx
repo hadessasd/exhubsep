@@ -330,9 +330,7 @@ export function DeliveryPanel() {
             Delivery & Payment Links
           </h2>
           <p className="text-sm text-fg-muted">
-            Assign a distinct <strong>macOS</strong> and <strong>Windows</strong>{" "}
-            build per exam/tier. SAT and ACT sell Pro and Premium only. Add more
-            exam sections below, then set each package to one-time or recurring.
+            SAT, ACT, and every proctor purchase share one macOS delivery. Paste a link or upload a file on the matching row. The public site never shows that link — only a paid activate page can open it.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>
@@ -340,6 +338,49 @@ export function DeliveryPanel() {
           Refresh
         </Button>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Replace the SAT, ACT, and proctor file</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-xs text-fg-muted">
+            Upload a zip to replace the shared file, or leave it and edit the link on each Delivery row. Buyers only receive a short-lived download after they pay.
+          </p>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-primary">
+            <input
+              type="file"
+              accept=".zip,application/zip"
+              className="max-w-full text-xs"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                void (async () => {
+                  if (file.size > 180 * 1024 * 1024) {
+                    toast.error("Max 180MB");
+                    return;
+                  }
+                  const res = await fetch("/api/admin/delivery?disk=1", {
+                    method: "POST",
+                    credentials: "include",
+                    headers: { "content-type": "application/octet-stream" },
+                    body: file,
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    toast.error(data?.error || "Could not replace the zip");
+                    return;
+                  }
+                  toast.success("HiddenMac.zip replaced");
+                  await load();
+                })();
+              }}
+            />
+            Replace zip
+          </label>
+        </CardContent>
+      </Card>
 
       <BuyerPreviewCard />
       <CatalogSectionsPanel />

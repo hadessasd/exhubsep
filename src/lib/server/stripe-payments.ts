@@ -2,6 +2,7 @@
  * Stripe payment records + product mapping for post-purchase activation.
  */
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { getSql } from "@/lib/db";
 import { attachSalePayment, splitClientRef } from "@/lib/server/sale-records";
 
 export type ProductKind =

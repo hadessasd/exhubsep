@@ -43,6 +43,7 @@ import { MachinesPanel } from "@/components/admin/machines-panel";
 import { ProjectsPanel } from "@/components/admin/projects-panel";
 import { DeliveryPanel } from "@/components/admin/delivery-panel";
 import { PaymentsPanel } from "@/components/admin/payments-panel";
+import { SerialsPanel } from "@/components/admin/serials-panel";
 import { SimulatePanel } from "@/components/admin/simulate-panel";
 import { ReroutePanel } from "@/components/admin/reroute-panel";
 import {
@@ -60,6 +61,7 @@ import {
   Store,
   Lock,
   Cpu,
+  Hash,
   FolderKanban,
   PackageOpen,
   Receipt,
@@ -88,6 +90,7 @@ type Tab =
   | "seo"
   | "chat"
   | "machines"
+  | "serials"
   | "projects"
   | "delivery"
   | "payments"
@@ -323,6 +326,7 @@ function AdminPage() {
     { id: "simulate", label: "Simulate", icon: FlaskConical },
     { id: "reroute", label: "AI Reroute", icon: Network },
     { id: "machines", label: "Machines", icon: Cpu },
+    { id: "serials", label: "Serials", icon: Hash },
     { id: "projects", label: "Progress", icon: FolderKanban },
     { id: "delivery", label: "Delivery", icon: PackageOpen },
     { id: "payments", label: "Payments", icon: Receipt },
@@ -410,6 +414,7 @@ function AdminPage() {
         {tab === "reroute" ? <ReroutePanel /> : null}
 
         {tab === "machines" ? <MachinesPanel /> : null}
+        {tab === "serials" ? <SerialsPanel /> : null}
 
         {tab === "projects" ? <ProjectsPanel /> : null}
 

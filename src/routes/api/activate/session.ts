@@ -21,7 +21,7 @@ import {
   whitelistCategoryFromProductKey,
   clientIp,
 } from "@/lib/server/whitelist";
-import { buyerDeliveryPath } from "@/lib/server/delivery-grant";
+import { buyerFileUrl } from "@/lib/server/delivery-grant";
 import { markSaleDelivered } from "@/lib/server/sale-records";
 import {
   getProductBilling,
@@ -51,9 +51,7 @@ function mapDeliveryAssets(
 ) {
   return assets.map((a) => ({
     label: a.label,
-    fileUrl: a.hasFileBlob
-      ? buyerDeliveryPath(a.id)
-      : a.fileUrl || a.externalUrl,
+    fileUrl: buyerFileUrl(a),
     message: a.message,
     steps: a.steps,
     instructions: a.instructions,
@@ -152,9 +150,7 @@ export const Route = createFileRoute("/api/activate/session")({
             });
             delivery = assets.map((a) => ({
               label: a.label,
-              fileUrl: a.hasFileBlob
-                ? buyerDeliveryPath(a.id)
-                : a.fileUrl || a.externalUrl,
+              fileUrl: buyerFileUrl(a),
               message: a.message,
               steps: a.steps,
               instructions: a.instructions,
@@ -168,9 +164,7 @@ export const Route = createFileRoute("/api/activate/session")({
             });
             delivery = assets.map((a) => ({
               label: a.label,
-              fileUrl: a.hasFileBlob
-                ? buyerDeliveryPath(a.id)
-                : a.fileUrl || a.externalUrl,
+              fileUrl: buyerFileUrl(a),
               message: a.message,
               steps: a.steps,
               instructions: a.instructions,
@@ -187,9 +181,7 @@ export const Route = createFileRoute("/api/activate/session")({
             });
             delivery = assets.map((a) => ({
               label: a.label,
-              fileUrl: a.hasFileBlob
-                ? buyerDeliveryPath(a.id)
-                : a.fileUrl || a.externalUrl,
+              fileUrl: buyerFileUrl(a),
               message: a.message,
               steps: a.steps,
               instructions: a.instructions,

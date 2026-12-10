@@ -15,7 +15,7 @@ import {
   issuePurchaseAuthKey,
   whitelistCategoryFromProductKey,
 } from "@/lib/server/whitelist";
-import { buyerDeliveryPath } from "@/lib/server/delivery-grant";
+import { buyerFileUrl } from "@/lib/server/delivery-grant";
 import { randomBytes } from "node:crypto";
 
 const PRODUCT_PRESETS: Record<
@@ -167,9 +167,7 @@ export const Route = createFileRoute("/api/admin/simulate")({
               authCode: issued.authCode,
               delivery: assets.map((a) => ({
                 label: a.label,
-                fileUrl: a.hasFileBlob
-                  ? buyerDeliveryPath(a.id)
-                  : a.fileUrl || a.externalUrl,
+                fileUrl: buyerFileUrl(a),
                 message: a.message,
                 steps: a.steps})),
               message:
