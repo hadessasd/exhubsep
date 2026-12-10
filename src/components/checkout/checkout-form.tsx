@@ -28,6 +28,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { createOrder } from "@/lib/server/examhub";
 import { toast } from "sonner";
 import { StripePaymentCheckout } from "@/components/checkout/stripe-payment-link";
+import { TermsGate } from "@/components/checkout/terms-gate";
 
 const CART_KEY = "examhub.checkout_history";
 const LAST_KEY = "examhub.last_checkout";
@@ -121,6 +122,7 @@ export function CheckoutForm({ product }: { product: Product }) {
   const [giftKey, setGiftKey] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [agreementId, setAgreementId] = useState<string | null>(null);
 
   useEffect(() => {
     rememberCheckout(product);
@@ -169,6 +171,10 @@ export function CheckoutForm({ product }: { product: Product }) {
     e.preventDefault();
     if (!user) {
       toast.error("Sign in first so we can attach this order to your account");
+      return;
+    }
+    if (!agreementId) {
+      toast.error("Accept the Bluenest terms before paying");
       return;
     }
     if (!contactValue.trim()) {
@@ -223,6 +229,11 @@ export function CheckoutForm({ product }: { product: Product }) {
         </p>
       </CardHeader>
       <CardContent className="min-w-0 space-y-5 px-4 sm:px-6">
+        <TermsGate
+          product={product}
+          agreementId={agreementId}
+          onAccepted={setAgreementId}
+        />
         <div className="flex gap-1 rounded-xl border border-border bg-bg-soft p-1">
           <button
             type="button"
@@ -263,7 +274,7 @@ export function CheckoutForm({ product }: { product: Product }) {
         </div>
 
         {tab === "stripe" ? (
-          <StripePaymentCheckout product={product} />
+          <StripePaymentCheckout product={product} agreementId={agreementId} />
         ) : tab === "crypto" ? (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -22,6 +22,12 @@ import {
   clientIp,
 } from "@/lib/server/whitelist";
 import { buyerDeliveryPath } from "@/lib/server/delivery-grant";
+import { markSaleDelivered } from "@/lib/server/sale-records";
+import {
+  getProductBilling,
+  recurringAccessUntil,
+} from "@/lib/server/payment-links";
+import { getCatalogPackage } from "@/lib/server/catalog-sections";
 
 function tierFromKey(
   productKey: string,
@@ -220,6 +226,25 @@ export const Route = createFileRoute("/api/activate/session")({
             }
           }
 
+          const deliveredNames = [
+            ...delivery.map((d) => d.label || d.fileName || "download"),
+          ].filter(Boolean);
+          if (issuedAuthCode || deliveredNames.length) {
+            const summary = [
+              issuedAuthCode ? "Access code issued." : "",
+              deliveredNames.length
+                ? `Downloads made available: ${deliveredNames.join(", ")}.`
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            try {
+              await markSaleDelivered({ sessionId, summary });
+            } catch {
+              /* delivery record is best-effort */
+            }
+          }
+
           return json({
             ok: true,
             payment: {
@@ -342,9 +367,13 @@ export const Route = createFileRoute("/api/activate/session")({
             return jsonError("Unknown action", 400);
           }
 
-          const whitelistCategory = whitelistCategoryFromProductKey(productKey);
+          const custom = await getCatalogPackage(productKey);
+          const whitelistCategory = custom
+            ? custom.sectionId
+            : whitelistCategoryFromProductKey(productKey);
           const os = body.os === "windows" ? "windows" : body.os === "macos" ? "macos" : null;
           const exam =
+            custom?.sectionId ||
             body.exam ||
             classification.exam ||
             (productKey.startsWith("act")
@@ -356,7 +385,17 @@ export const Route = createFileRoute("/api/activate/session")({
                   : productKey.startsWith("sat")
                     ? "sat"
                     : null);
-          const tier = tierFromKey(productKey, classification);
+          const tier = custom?.tier || tierFromKey(productKey, classification);
+          const billing = custom
+            ? {
+                billingMode: custom.billingMode,
+                billingInterval: custom.billingInterval,
+              }
+            : await getProductBilling(productKey);
+          const expiresAt =
+            billing.billingMode === "recurring"
+              ? recurringAccessUntil(billing.billingInterval)
+              : null;
           const labelKind = (
             exam ||
             classification.kind ||
@@ -373,7 +412,10 @@ export const Route = createFileRoute("/api/activate/session")({
             stripeSessionId: sessionId,
             os,
             keyName,
-            note: `Stripe purchase · product ${productKey} · category ${whitelistCategory} · auth-key only (no serial)`,
+            note: `Stripe purchase · product ${productKey} · category ${whitelistCategory} · ${billing.billingMode}`,
+            expiresAt,
+            billingMode: billing.billingMode,
+            stripeSubscriptionId: payment.subscriptionId,
           });
 
           if (issued.created) {
@@ -399,6 +441,16 @@ export const Route = createFileRoute("/api/activate/session")({
             kind: classification.kind,
           });
 
+          try {
+            const names = assets.map((a) => a.label).filter(Boolean);
+            await markSaleDelivered({
+              sessionId,
+              summary: `Access code issued${names.length ? `. Downloads made available: ${names.join(", ")}.` : "."}`,
+            });
+          } catch {
+            /* best-effort */
+          }
+
           return json({
             ok: true,
             machine: {
@@ -408,6 +460,8 @@ export const Route = createFileRoute("/api/activate/session")({
               os: os || issued.row.os || "—",
               productKey,
               whitelistCategory,
+              billingMode: billing.billingMode,
+              expiresAt: issued.row.expiresAt,
             },
             authCode: issued.authCode,
             delivery: mapDeliveryAssets(assets),

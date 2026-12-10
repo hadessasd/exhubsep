@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { InvoiceDesk } from "@/components/checkout/invoice-desk";
 import { toast } from "sonner";
 import {
   CheckCircle2,
@@ -391,6 +392,8 @@ function ActivatePage() {
           the code in the ExamHub app (no serial). Research / internship →
           progress link.
         </p>
+
+        {sessionId.trim() ? <InvoiceDesk sessionId={sessionId.trim()} /> : null}
 
         {!sessionFromUrl ? (
           <Card className="mt-6">

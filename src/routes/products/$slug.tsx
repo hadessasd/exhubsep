@@ -1,16 +1,29 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Check, ArrowLeft } from "lucide-react";
 import { Shell } from "@/components/layout/shell";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { Badge } from "@/components/ui/badge";
-import { getProductBySlug, PRODUCTS } from "@/lib/data/catalog";
+import { getProductBySlug, PRODUCTS, type Product } from "@/lib/data/catalog";
 import { formatUsd } from "@/lib/utils";
+import {
+  applyOverride,
+  billingCaption,
+  packageToProduct,
+  usePublicCatalog,
+  type PublicSection,
+} from "@/lib/catalog-client";
 
 export const Route = createFileRoute("/products/$slug")({
   loader: ({ params }) => {
-    const product = getProductBySlug(params.slug);
-    if (!product) throw notFound();
-    return { product };
+    if (params.slug === "sat-standard" || params.slug === "act-standard") {
+      throw redirect({
+        to: "/products/$slug",
+        params: { slug: params.slug.replace("-standard", "-pro") },
+      });
+    }
+    const product = getProductBySlug(params.slug) ?? null;
+    return { product, slug: params.slug };
   },
   head: ({ loaderData }) => {
     const p = loaderData?.product;
@@ -47,11 +60,42 @@ export const Route = createFileRoute("/products/$slug")({
   component: ProductPage,
 });
 
+function findCustom(sections: PublicSection[], slug: string): Product | null {
+  for (const section of sections) {
+    const pkg = section.packages.find((p) => p.id === slug);
+    if (pkg) return packageToProduct(section, pkg);
+  }
+  return null;
+}
+
 function ProductPage() {
-  const { product } = Route.useLoaderData();
+  const { product: loaded, slug } = Route.useLoaderData();
   const { isAdmin } = Route.useRouteContext();
+  const catalog = usePublicCatalog();
+  const [missing, setMissing] = useState(false);
+  const base = loaded ? applyOverride(loaded, catalog.items) : findCustom(catalog.sections, slug);
+  const billing = loaded
+    ? catalog.items.find((item) => item.productKey === loaded.id)
+    : catalog.sections.flatMap((s) => s.packages).find((p) => p.id === slug);
+
+  useEffect(() => {
+    if (loaded || catalog.sections.length === 0) return;
+    if (!findCustom(catalog.sections, slug)) setMissing(true);
+  }, [loaded, catalog.sections, slug]);
+
+  if (!base) {
+    return (
+      <Shell isAdmin={isAdmin}>
+        <div className="mx-auto max-w-3xl px-4 py-16 text-sm text-fg-muted">
+          {missing ? "This package is no longer listed." : "Loading package…"}
+        </div>
+      </Shell>
+    );
+  }
+
+  const product = base;
   const related = PRODUCTS.filter(
-    (p) => p.category === product.category && p.id !== product.id,
+    (p) => loaded && p.category === product.category && p.id !== product.id,
   ).slice(0, 3);
 
   return (
@@ -71,9 +115,10 @@ function ProductPage() {
             <div className="rounded-3xl border border-border bg-surface/90 p-6 shadow-md sm:p-8">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>
-                  {product.category === "proctoring"
-                    ? "Proctor tool"
-                    : product.category.toUpperCase()}
+                  {product.sectionLabel ||
+                    (product.category === "proctoring"
+                      ? "Proctor tool"
+                      : product.category.toUpperCase())}
                 </Badge>
                 {product.badge ? (
                   <Badge variant="accent">{product.badge}</Badge>
@@ -87,6 +132,12 @@ function ProductPage() {
               </h1>
               <p className="mt-2 font-display text-3xl font-bold text-primary">
                 {formatUsd(product.priceUsd)}
+              </p>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">
+                {billingCaption(
+                  billing && "billingMode" in billing ? billing.billingMode : undefined,
+                  billing && "billingInterval" in billing ? billing.billingInterval : undefined,
+                )}
               </p>
               <p className="mt-4 text-base leading-relaxed text-fg-muted">
                 {product.longDescription}

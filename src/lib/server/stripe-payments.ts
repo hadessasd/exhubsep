@@ -2,7 +2,7 @@
  * Stripe payment records + product mapping for post-purchase activation.
  */
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { getSql } from "@/lib/db";
+import { attachSalePayment, splitClientRef } from "@/lib/server/sale-records";
 
 export type ProductKind =
   | "sat"
@@ -32,6 +32,27 @@ export type StripePayment = {
   maxSerials: number;
   serviceToken: string | null;
   metaJson: string | null;
+  subscriptionId: string | null;
+  createdAt?: string;
+};
+
+export type StripePurchaseLog = {
+  id: string;
+  kind: "checkout" | "invoice";
+  stripeRef: string;
+  sessionId: string | null;
+  paymentIntent: string | null;
+  chargeId: string | null;
+  invoiceId: string | null;
+  subscriptionId: string | null;
+  customerId: string | null;
+  customerEmail: string | null;
+  amountCents: number;
+  currency: string;
+  productKey: string | null;
+  productLabel: string | null;
+  status: string;
+  receiptUrl: string | null;
   createdAt?: string;
 };
 
@@ -66,6 +87,42 @@ CREATE TABLE IF NOT EXISTS stripe_payments (
 )`);
     await sql.query(
       `CREATE INDEX IF NOT EXISTS stripe_payments_product_idx ON stripe_payments (product_key)`,
+    );
+    try {
+      await sql.query(
+        `ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS subscription_id TEXT`,
+      );
+    } catch {
+      try {
+        await sql.query(
+          `ALTER TABLE stripe_payments ADD COLUMN subscription_id TEXT`,
+        );
+      } catch {
+        /* exists */
+      }
+    }
+    await sql.query(`
+CREATE TABLE IF NOT EXISTS stripe_purchase_log (
+  id TEXT PRIMARY KEY,
+  stripe_ref TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL,
+  session_id TEXT,
+  payment_intent TEXT,
+  charge_id TEXT,
+  invoice_id TEXT,
+  subscription_id TEXT,
+  customer_id TEXT,
+  customer_email TEXT,
+  amount_cents INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'usd',
+  product_key TEXT,
+  product_label TEXT,
+  status TEXT NOT NULL DEFAULT 'paid',
+  receipt_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)`);
+    await sql.query(
+      `CREATE INDEX IF NOT EXISTS stripe_purchase_log_created_idx ON stripe_purchase_log (created_at)`,
     );
     await sql.query(`
 CREATE TABLE IF NOT EXISTS service_projects (
@@ -242,6 +299,7 @@ function rowToPayment(r: Record<string, unknown>): StripePayment {
     maxSerials: Number(r.max_serials ?? 2),
     serviceToken: (r.service_token as string) ?? null,
     metaJson: (r.meta_json as string) ?? null,
+    subscriptionId: (r.subscription_id as string) ?? null,
     createdAt: r.created_at
       ? new Date(r.created_at as string).toISOString()
       : undefined,
@@ -256,6 +314,11 @@ export async function upsertPaidSession(input: {
   productKey?: string;
   productLabel?: string | null;
   customerEmail?: string | null;
+  subscriptionId?: string | null;
+  chargeId?: string | null;
+  customerId?: string | null;
+  invoiceId?: string | null;
+  receiptUrl?: string | null;
   meta?: Record<string, unknown>;
 }): Promise<StripePayment> {
   await ensureStripeTables();
@@ -280,6 +343,7 @@ export async function upsertPaidSession(input: {
         product_key = ${productKey},
         product_label = COALESCE(${input.productLabel ?? null}, product_label),
         customer_email = COALESCE(${input.customerEmail ?? null}, customer_email),
+        subscription_id = COALESCE(${input.subscriptionId ?? null}, subscription_id),
         status = 'paid',
         meta_json = COALESCE(${input.meta ? JSON.stringify(input.meta) : null}, meta_json),
         updated_at = now()
@@ -288,7 +352,24 @@ export async function upsertPaidSession(input: {
     const rows = (await sql`
       SELECT * FROM stripe_payments WHERE session_id = ${input.sessionId} LIMIT 1
     `) as Array<Record<string, unknown>>;
-    return rowToPayment(rows[0]!);
+    const payment = rowToPayment(rows[0]!);
+    await recordPurchaseLog({
+      kind: "checkout",
+      stripeRef: input.sessionId,
+      sessionId: input.sessionId,
+      paymentIntent: input.paymentIntent ?? payment.paymentIntent,
+      chargeId: input.chargeId,
+      invoiceId: input.invoiceId,
+      subscriptionId: input.subscriptionId ?? payment.subscriptionId,
+      customerId: input.customerId,
+      customerEmail: input.customerEmail ?? payment.customerEmail,
+      amountCents: input.amountCents,
+      currency: input.currency ?? "usd",
+      productKey: payment.productKey,
+      productLabel: input.productLabel ?? payment.productLabel,
+      receiptUrl: input.receiptUrl,
+    });
+    return payment;
   }
 
   const id = uid("pay");
@@ -296,20 +377,38 @@ export async function upsertPaidSession(input: {
     INSERT INTO stripe_payments (
       id, session_id, payment_intent, amount_cents, currency,
       product_key, product_label, customer_email, status,
-      consumed, consume_count, max_serials, meta_json
+      consumed, consume_count, max_serials, meta_json, subscription_id
     ) VALUES (
       ${id}, ${input.sessionId}, ${input.paymentIntent ?? null},
       ${input.amountCents}, ${input.currency ?? "usd"},
       ${productKey}, ${input.productLabel ?? null},
       ${input.customerEmail ?? null}, 'paid',
       false, 0, ${maxSerials},
-      ${input.meta ? JSON.stringify(input.meta) : null}
+      ${input.meta ? JSON.stringify(input.meta) : null},
+      ${input.subscriptionId ?? null}
     )
   `;
   const rows = (await sql`
     SELECT * FROM stripe_payments WHERE id = ${id} LIMIT 1
   `) as Array<Record<string, unknown>>;
-  return rowToPayment(rows[0]!);
+  const payment = rowToPayment(rows[0]!);
+  await recordPurchaseLog({
+    kind: "checkout",
+    stripeRef: input.sessionId,
+    sessionId: input.sessionId,
+    paymentIntent: input.paymentIntent,
+    chargeId: input.chargeId,
+    invoiceId: input.invoiceId,
+    subscriptionId: input.subscriptionId,
+    customerId: input.customerId,
+    customerEmail: input.customerEmail,
+    amountCents: input.amountCents,
+    currency: input.currency ?? "usd",
+    productKey: payment.productKey,
+    productLabel: input.productLabel,
+    receiptUrl: input.receiptUrl,
+  });
+  return payment;
 }
 
 export async function getPaymentBySession(
@@ -321,6 +420,123 @@ export async function getPaymentBySession(
     SELECT * FROM stripe_payments WHERE session_id = ${sessionId} LIMIT 1
   `) as Array<Record<string, unknown>>;
   return rows[0] ? rowToPayment(rows[0]) : null;
+}
+
+export async function recordPurchaseLog(input: {
+  kind: "checkout" | "invoice";
+  stripeRef: string;
+  sessionId?: string | null;
+  paymentIntent?: string | null;
+  chargeId?: string | null;
+  invoiceId?: string | null;
+  subscriptionId?: string | null;
+  customerId?: string | null;
+  customerEmail?: string | null;
+  amountCents?: number;
+  currency?: string | null;
+  productKey?: string | null;
+  productLabel?: string | null;
+  status?: string | null;
+  receiptUrl?: string | null;
+}): Promise<void> {
+  const ref = input.stripeRef.trim();
+  if (!ref) return;
+  await ensureStripeTables();
+  const sql = await getSql();
+  const id = uid("plog");
+  await sql`
+    INSERT INTO stripe_purchase_log (
+      id, stripe_ref, kind, session_id, payment_intent, charge_id, invoice_id,
+      subscription_id, customer_id, customer_email, amount_cents, currency,
+      product_key, product_label, status, receipt_url
+    ) VALUES (
+      ${id}, ${ref}, ${input.kind},
+      ${input.sessionId ?? null},
+      ${input.paymentIntent ?? null},
+      ${input.chargeId ?? null},
+      ${input.invoiceId ?? null},
+      ${input.subscriptionId ?? null},
+      ${input.customerId ?? null},
+      ${input.customerEmail ?? null},
+      ${input.amountCents ?? 0},
+      ${input.currency || "usd"},
+      ${input.productKey ?? null},
+      ${input.productLabel ?? null},
+      ${input.status || "paid"},
+      ${input.receiptUrl ?? null}
+    )
+    ON CONFLICT (stripe_ref) DO UPDATE SET
+      payment_intent = COALESCE(EXCLUDED.payment_intent, stripe_purchase_log.payment_intent),
+      charge_id = COALESCE(EXCLUDED.charge_id, stripe_purchase_log.charge_id),
+      invoice_id = COALESCE(EXCLUDED.invoice_id, stripe_purchase_log.invoice_id),
+      subscription_id = COALESCE(EXCLUDED.subscription_id, stripe_purchase_log.subscription_id),
+      customer_id = COALESCE(EXCLUDED.customer_id, stripe_purchase_log.customer_id),
+      customer_email = COALESCE(EXCLUDED.customer_email, stripe_purchase_log.customer_email),
+      amount_cents = CASE WHEN EXCLUDED.amount_cents > 0 THEN EXCLUDED.amount_cents ELSE stripe_purchase_log.amount_cents END,
+      product_key = COALESCE(EXCLUDED.product_key, stripe_purchase_log.product_key),
+      product_label = COALESCE(EXCLUDED.product_label, stripe_purchase_log.product_label),
+      receipt_url = COALESCE(EXCLUDED.receipt_url, stripe_purchase_log.receipt_url),
+      status = EXCLUDED.status
+  `;
+}
+
+function rowToPurchase(r: Record<string, unknown>): StripePurchaseLog {
+  return {
+    id: String(r.id),
+    kind: r.kind === "invoice" ? "invoice" : "checkout",
+    stripeRef: String(r.stripe_ref),
+    sessionId: (r.session_id as string) ?? null,
+    paymentIntent: (r.payment_intent as string) ?? null,
+    chargeId: (r.charge_id as string) ?? null,
+    invoiceId: (r.invoice_id as string) ?? null,
+    subscriptionId: (r.subscription_id as string) ?? null,
+    customerId: (r.customer_id as string) ?? null,
+    customerEmail: (r.customer_email as string) ?? null,
+    amountCents: Number(r.amount_cents ?? 0),
+    currency: String(r.currency ?? "usd"),
+    productKey: (r.product_key as string) ?? null,
+    productLabel: (r.product_label as string) ?? null,
+    status: String(r.status ?? "paid"),
+    receiptUrl: (r.receipt_url as string) ?? null,
+    createdAt: r.created_at
+      ? new Date(r.created_at as string).toISOString()
+      : undefined,
+  };
+}
+
+/** Admin log of checkout sessions and paid invoices, including older stripe_payments rows. */
+export async function listStripePurchases(limit = 400): Promise<StripePurchaseLog[]> {
+  await ensureStripeTables();
+  const sql = await getSql();
+  const cap = Math.max(1, Math.min(1000, limit));
+  await sql`
+    INSERT INTO stripe_purchase_log (
+      id, stripe_ref, kind, session_id, payment_intent, subscription_id,
+      customer_email, amount_cents, currency, product_key, product_label, status, created_at
+    )
+    SELECT
+      ${"plog_"} || id,
+      session_id,
+      'checkout',
+      session_id,
+      payment_intent,
+      subscription_id,
+      customer_email,
+      amount_cents,
+      currency,
+      product_key,
+      product_label,
+      status,
+      created_at
+    FROM stripe_payments
+    ON CONFLICT (stripe_ref) DO NOTHING
+  `;
+  const rows = (await sql`
+    SELECT * FROM stripe_purchase_log
+    ORDER BY created_at DESC
+    LIMIT ${cap}
+  `) as Array<Record<string, unknown>>;
+  return rows.map(rowToPurchase);
 }
 
 const verifiedSessionCache = new Map<string, number>();
@@ -369,6 +585,7 @@ export async function ensurePaymentFromStripeApi(
     customer_email?: string | null;
     metadata?: Record<string, string> | null;
     mode?: string | null;
+    subscription?: string | { id?: string } | null;
   };
   try {
     session = await stripe.checkout.sessions.retrieve(id);
@@ -380,10 +597,17 @@ export async function ensurePaymentFromStripeApi(
   }
 
   const amount = session.amount_total ?? 0;
-  const ref =
+  const rawRef =
     (session.client_reference_id as string | null) ||
     (session.metadata?.product_key as string | undefined) ||
     productKeyFromAmount(amount);
+  const parsed = splitClientRef(rawRef);
+  const ref = parsed.productKey || rawRef;
+
+  const subscriptionId =
+    typeof session.subscription === "string"
+      ? session.subscription
+      : session.subscription?.id ?? null;
 
   const payment = await upsertPaidSession({
     sessionId: session.id,
@@ -397,12 +621,24 @@ export async function ensurePaymentFromStripeApi(
     productLabel: session.metadata?.product_label ?? null,
     customerEmail:
       session.customer_details?.email || session.customer_email || null,
+    subscriptionId,
     meta: {
       mode: session.mode,
+      subscriptionId,
       metadata: session.metadata,
     },
   });
   verifiedSessionCache.set(session.id, Date.now() + 2 * 60 * 1000);
+  if (parsed.saleId) {
+    await attachSalePayment({
+      saleId: parsed.saleId,
+      sessionId: session.id,
+      paymentIntent: payment.paymentIntent,
+      subscriptionId,
+      customerEmail: payment.customerEmail,
+      amountCents: amount,
+    });
+  }
   return payment;
 }
 
@@ -490,6 +726,87 @@ export function decryptSerial(blob: string): string | null {
   } catch {
     return null;
   }
+}
+
+async function ensureSubscriptionColumns(): Promise<void> {
+  await ensureStripeTables();
+  const sql = await getSql();
+  for (const col of [
+    `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT`,
+    `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS billing_mode TEXT`,
+    `ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS subscription_id TEXT`,
+  ]) {
+    try {
+      await sql.query(col);
+    } catch {
+      /* exists */
+    }
+  }
+}
+
+/** Extend whitelist access when a subscription invoice is paid. Blocked keys stay blocked. */
+export async function renewSubscriptionAccess(input: {
+  subscriptionId: string;
+  expiresAt: string;
+}): Promise<void> {
+  const sub = input.subscriptionId.trim();
+  if (!sub) return;
+  await ensureSubscriptionColumns();
+  const sql = await getSql();
+  await sql`
+    UPDATE stripe_payments SET subscription_id = ${sub}, updated_at = now()
+    WHERE subscription_id = ${sub}
+       OR session_id IN (
+         SELECT session_id FROM stripe_payments WHERE subscription_id = ${sub}
+       )
+  `;
+  await sql`
+    UPDATE machine_whitelist SET
+      expires_at = ${input.expiresAt},
+      status = CASE WHEN status = 'expired' THEN 'active' ELSE status END,
+      stripe_subscription_id = ${sub},
+      billing_mode = 'recurring',
+      updated_at = now()
+    WHERE status <> 'blocked'
+      AND (
+        stripe_subscription_id = ${sub}
+        OR stripe_session_id IN (
+          SELECT session_id FROM stripe_payments WHERE subscription_id = ${sub}
+        )
+      )
+  `;
+}
+
+/** Stop recurring access. A future expiresAt keeps the key active until that moment. */
+export async function endSubscriptionAccess(input: {
+  subscriptionId: string;
+  expiresAt?: string | null;
+}): Promise<void> {
+  const sub = input.subscriptionId.trim();
+  if (!sub) return;
+  await ensureSubscriptionColumns();
+  const sql = await getSql();
+  const ends = input.expiresAt?.trim() || new Date().toISOString();
+  const stillOpen = new Date(ends).getTime() > Date.now();
+  await sql`
+    UPDATE machine_whitelist SET
+      expires_at = ${ends},
+      status = CASE
+        WHEN ${stillOpen} THEN status
+        WHEN status = 'blocked' THEN status
+        ELSE 'expired'
+      END,
+      stripe_subscription_id = COALESCE(stripe_subscription_id, ${sub}),
+      billing_mode = 'recurring',
+      updated_at = now()
+    WHERE status <> 'blocked'
+      AND (
+        stripe_subscription_id = ${sub}
+        OR stripe_session_id IN (
+          SELECT session_id FROM stripe_payments WHERE subscription_id = ${sub}
+        )
+      )
+  `;
 }
 
 export function publicSiteOrigin(request?: Request): string {

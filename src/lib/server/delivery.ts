@@ -450,16 +450,12 @@ export async function resolveDeliveryAssetsBothOs(opts: {
 
 /** Suggested scope keys for admin UI */
 export const DELIVERY_SCOPE_PRESETS = [
-  { scopeKey: "sat-standard-macos", label: "SAT Standard · macOS" },
-  { scopeKey: "sat-standard-windows", label: "SAT Standard · Windows" },
   { scopeKey: "sat-pro-macos", label: "SAT Pro · macOS" },
   { scopeKey: "sat-pro-windows", label: "SAT Pro · Windows" },
   { scopeKey: "sat-premium-macos", label: "SAT Premium · macOS" },
   { scopeKey: "sat-premium-windows", label: "SAT Premium · Windows" },
   { scopeKey: "sat-all-macos", label: "All SAT · macOS (universal file)" },
   { scopeKey: "sat-all-windows", label: "All SAT · Windows (universal file)" },
-  { scopeKey: "act-standard-macos", label: "ACT Standard · macOS" },
-  { scopeKey: "act-standard-windows", label: "ACT Standard · Windows" },
   { scopeKey: "act-pro-macos", label: "ACT Pro · macOS" },
   { scopeKey: "act-pro-windows", label: "ACT Pro · Windows" },
   { scopeKey: "act-premium-macos", label: "ACT Premium · macOS" },

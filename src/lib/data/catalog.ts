@@ -41,6 +41,8 @@ export interface Product {
   seoTitle: string;
   seoDescription: string;
   seoKeywords: string[];
+  /** Optional label for admin-created sections. */
+  sectionLabel?: string;
 }
 
 /** G2A Crypto Voucher — buyer picks a key amount that covers the product price */
@@ -640,10 +642,8 @@ function withIds(
 }
 
 export const PRODUCTS: Product[] = [
-  examProduct("sat", "standard", 190, "standard"),
   examProduct("sat", "pro", 450, "pro"),
   examProduct("sat", "premium", 890, "premium"),
-  examProduct("act", "standard", 190, "standard"),
   examProduct("act", "pro", 450, "pro"),
   examProduct("act", "premium", 890, "premium"),
   examProduct("gmat", "standard", 190, "standard"),
@@ -919,6 +919,12 @@ export function whitelistCategoryFromProductKey(
   if (k === "act" || k.startsWith("act-") || k.startsWith("act_")) return "act";
   if (k === "gre" || k.startsWith("gre-") || k.startsWith("gre_")) return "gre";
   if (k === "gmat" || k.startsWith("gmat-") || k.startsWith("gmat_")) return "gmat";
+
+  // Admin-created section packages: `mcat-pro` → whitelist category `mcat`.
+  const customTier = k.match(/^([a-z][a-z0-9-]{1,32})-(pro|premium|standard)$/);
+  if (customTier?.[1] && !SOFTWARE_CATEGORY_SET.has(customTier[1])) {
+    return customTier[1];
+  }
 
   // Proctor / lockdown software family
   if (

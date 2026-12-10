@@ -12,10 +12,18 @@ import type { Product } from "@/lib/data/catalog";
  * Preferred checkout: Stripe Payment Link (buy.stripe.com).
  * Falls back to Buy Button when a link is not configured.
  */
-export function StripePaymentCheckout({ product }: { product: Product }) {
+export function StripePaymentCheckout({
+  product,
+  agreementId,
+}: {
+  product: Product;
+  agreementId?: string | null;
+}) {
   const [checkoutUrl, setCheckoutUrl] = useState<string>("");
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [source, setSource] = useState<string>("");
+  const [billingMode, setBillingMode] = useState<string>("one_time");
+  const [billingInterval, setBillingInterval] = useState<string>("month");
 
   useEffect(() => {
     let cancelled = false;
@@ -27,13 +35,15 @@ export function StripePaymentCheckout({ product }: { product: Product }) {
             checkoutUrl?: string;
             url?: string;
             configured?: boolean;
-            source?: string;
-            stripeBuyButtonId?: string | null;
+            billingMode?: string;
+            billingInterval?: string;
           };
           if (cancelled) return;
           setCheckoutUrl(data.checkoutUrl || data.url || "");
           setConfigured(Boolean(data.configured));
           setSource(data.source || "");
+          setBillingMode(data.billingMode || "one_time");
+          setBillingInterval(data.billingInterval || "month");
           return;
         }
       } catch {
@@ -70,13 +80,41 @@ export function StripePaymentCheckout({ product }: { product: Product }) {
           <strong>/activate</strong> to receive your <strong>auth code</strong>{" "}
           and <strong>app download</strong>.
         </p>
-        <a href={checkoutUrl} target="_blank" rel="noopener noreferrer">
-          <Button type="button" className="w-full" size="lg">
+        <a
+          href={agreementId ? checkoutUrl : undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            if (!agreementId) {
+              e.preventDefault();
+              return;
+            }
+            try {
+              const u = new URL(checkoutUrl);
+              u.searchParams.set("client_reference_id", `${product.id}~${agreementId}`);
+              e.currentTarget.href = u.toString();
+            } catch {
+              /* keep original */
+            }
+          }}
+        >
+          <Button type="button" className="w-full" size="lg" disabled={!agreementId}>
             <CreditCard className="h-4 w-4" />
-            Pay ${product.priceUsd} with Stripe
+            Pay ${product.priceUsd}
+            {billingMode === "recurring"
+              ? billingInterval === "year"
+                ? " / year"
+                : billingInterval === "week"
+                  ? " / week"
+                  : " / month"
+              : ""}{" "}
+            with Stripe
             <ExternalLink className="h-4 w-4" />
           </Button>
         </a>
+        {!agreementId ? (
+          <p className="text-xs text-fg-muted">Accept the terms above to unlock payment.</p>
+        ) : null}
         <p className="text-[11px] text-muted">
           Payment Link · {product.id}
           {source ? ` · ${source}` : ""}
@@ -91,10 +129,14 @@ export function StripePaymentCheckout({ product }: { product: Product }) {
         <p className="text-sm text-fg-muted">
           Stripe Buy Button checkout for this product.
         </p>
-        <StripeBuyButton
-          buyButtonId={product.stripeBuyButtonId}
-          clientReferenceId={product.id}
-        />
+        {!agreementId ? (
+          <p className="text-sm text-fg-muted">Accept the terms above before the card form unlocks.</p>
+        ) : (
+          <StripeBuyButton
+            buyButtonId={product.stripeBuyButtonId}
+            clientReferenceId={`${product.id}~${agreementId}`}
+          />
+        )}
       </div>
     );
   }

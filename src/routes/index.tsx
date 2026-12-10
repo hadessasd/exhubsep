@@ -12,6 +12,12 @@ import {
   SUPPORT_TELEGRAM_URL,
   getProductsByCategory,
 } from "@/lib/data/catalog";
+import {
+  applyOverride,
+  billingCaption,
+  packageToProduct,
+  usePublicCatalog,
+} from "@/lib/catalog-client";
 import { ProductCard } from "@/components/products/product-card";
 import { CategoryShowcaseVideo } from "@/components/home/category-showcase-video";
 import { Reveal } from "@/components/home/reveal";
@@ -68,11 +74,16 @@ function HomePage() {
   }, []);
 
   const { isAdmin } = Route.useRouteContext();
+  const catalog = usePublicCatalog();
   const bundle = PRODUCTS.find((p) => p.category === "bundle");
-  const sat = getProductsByCategory("sat");
-  const act = getProductsByCategory("act");
-  const gmat = getProductsByCategory("gmat");
-  const gre = getProductsByCategory("gre");
+  const sat = getProductsByCategory("sat").map((p) => applyOverride(p, catalog.items));
+  const act = getProductsByCategory("act").map((p) => applyOverride(p, catalog.items));
+  const gmat = getProductsByCategory("gmat").map((p) => applyOverride(p, catalog.items));
+  const gre = getProductsByCategory("gre").map((p) => applyOverride(p, catalog.items));
+  const jumpNav = [
+    ...SECTION_NAV,
+    ...catalog.sections.map((s) => ({ id: `section-${s.id}`, label: s.title })),
+  ];
   const universal = PRODUCTS.find((p) => p.id.includes("universal-proctor"));
   const proctors = getProductsByCategory("proctoring").filter(
     (p) => !p.id.includes("universal"),
@@ -128,7 +139,7 @@ function HomePage() {
             <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted">
               Jump to
             </span>
-            {SECTION_NAV.map((s) => (
+            {jumpNav.map((s) => (
               <a
                 key={s.id}
                 href={`#${s.id}`}
@@ -194,20 +205,28 @@ function HomePage() {
           id="section-sat"
           eyebrow="Exam pathway"
           title="SAT"
-          subtitle="Standard · Pro · Premium — macOS & Windows software delivery"
+          subtitle="Pro · Premium — macOS & Windows software delivery"
           icon={GraduationCap}
           products={sat}
           showcaseCategory="sat"
+          billingLookup={(id) => {
+            const ov = catalog.items.find((item) => item.productKey === id);
+            return billingCaption(ov?.billingMode, ov?.billingInterval);
+          }}
         />
 
         <CatalogBlock
           id="section-act"
           eyebrow="Exam pathway"
           title="ACT"
-          subtitle="Standard · Pro · Premium — distinct ACT builds per OS"
+          subtitle="Pro · Premium — distinct ACT builds per OS"
           icon={BookOpen}
           products={act}
           showcaseCategory="act"
+          billingLookup={(id) => {
+            const ov = catalog.items.find((item) => item.productKey === id);
+            return billingCaption(ov?.billingMode, ov?.billingInterval);
+          }}
         />
 
         <CatalogBlock
@@ -218,6 +237,10 @@ function HomePage() {
           icon={BookOpen}
           products={gre}
           showcaseCategory="gre"
+          billingLookup={(id) => {
+            const ov = catalog.items.find((item) => item.productKey === id);
+            return billingCaption(ov?.billingMode, ov?.billingInterval);
+          }}
         />
 
         <CatalogBlock
@@ -228,7 +251,29 @@ function HomePage() {
           icon={GraduationCap}
           products={gmat}
           showcaseCategory="gmat"
+          billingLookup={(id) => {
+            const ov = catalog.items.find((item) => item.productKey === id);
+            return billingCaption(ov?.billingMode, ov?.billingInterval);
+          }}
         />
+
+        {catalog.sections.map((section) => (
+          <CatalogBlock
+            key={section.id}
+            id={`section-${section.id}`}
+            eyebrow={section.eyebrow || "Exam pathway"}
+            title={section.title}
+            subtitle={section.subtitle || "Packages in this section"}
+            icon={GraduationCap}
+            products={section.packages.map((pkg) => packageToProduct(section, pkg))}
+            billingLookup={(productId) => {
+              const pkg = section.packages.find((p) => p.id === productId);
+              return pkg
+                ? billingCaption(pkg.billingMode, pkg.billingInterval)
+                : "one-time";
+            }}
+          />
+        ))}
 
         {/* Proctor lockdown browsers — universal delivery */}
         <section
@@ -436,7 +481,13 @@ function SectionHeading({
   );
 }
 
-function ProductSection({ product }: { product: (typeof PRODUCTS)[number] }) {
+function ProductSection({
+  product,
+  billingLabel,
+}: {
+  product: (typeof PRODUCTS)[number];
+  billingLabel?: string;
+}) {
   const tier = product.tier;
   const features = product.features.filter((f) => !/^everything in /i.test(f)).slice(0, 6);
   return (
@@ -445,7 +496,8 @@ function ProductSection({ product }: { product: (typeof PRODUCTS)[number] }) {
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-              {product.category === "proctoring" ? "Proctor" : product.category.toUpperCase()}
+              {product.sectionLabel ||
+                (product.category === "proctoring" ? "Proctor" : product.category.toUpperCase())}
             </span>
             {tier ? (
               <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold capitalize text-primary">
@@ -474,7 +526,7 @@ function ProductSection({ product }: { product: (typeof PRODUCTS)[number] }) {
         <div className="flex flex-col items-start justify-between gap-3 border-t border-border bg-bg-soft/40 p-5 sm:p-6 lg:border-l lg:border-t-0">
           <div>
             <p className="text-2xl font-bold text-fg">${product.priceUsd}</p>
-            <p className="mt-0.5 text-xs text-muted">one-time</p>
+            <p className="mt-0.5 text-xs text-muted">{billingLabel || "one-time"}</p>
           </div>
           <Link
             to="/products/$slug"
@@ -498,6 +550,7 @@ function CatalogBlock({
   moreHref,
   icon,
   showcaseCategory,
+  billingLookup,
 }: {
   id?: string;
   eyebrow?: string;
@@ -508,6 +561,7 @@ function CatalogBlock({
   icon?: React.ComponentType<{ className?: string }>;
   /** Homepage showcase video category key (sat|act|gre|gmat|proctor) */
   showcaseCategory?: string;
+  billingLookup?: (productId: string) => string;
 }) {
   if (!products.length) return null;
   const hasTiers = products.some((p) => p.tier === "standard" || p.tier === "pro" || p.tier === "premium");
@@ -533,7 +587,11 @@ function CatalogBlock({
           ) : null}
           <div className="space-y-4">
             {products.map((p) => (
-              <ProductSection key={p.id} product={p} />
+              <ProductSection
+                key={p.id}
+                product={p}
+                billingLabel={billingLookup ? billingLookup(p.id) : undefined}
+              />
             ))}
           </div>
         </div>

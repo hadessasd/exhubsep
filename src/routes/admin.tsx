@@ -42,6 +42,7 @@ import { toast } from "sonner";
 import { MachinesPanel } from "@/components/admin/machines-panel";
 import { ProjectsPanel } from "@/components/admin/projects-panel";
 import { DeliveryPanel } from "@/components/admin/delivery-panel";
+import { PaymentsPanel } from "@/components/admin/payments-panel";
 import { SimulatePanel } from "@/components/admin/simulate-panel";
 import { ReroutePanel } from "@/components/admin/reroute-panel";
 import {
@@ -61,6 +62,7 @@ import {
   Cpu,
   FolderKanban,
   PackageOpen,
+  Receipt,
   FlaskConical,
   Network,
   Star,
@@ -88,6 +90,7 @@ type Tab =
   | "machines"
   | "projects"
   | "delivery"
+  | "payments"
   | "simulate"
   | "reroute"
   | "reviews";
@@ -322,6 +325,7 @@ function AdminPage() {
     { id: "machines", label: "Machines", icon: Cpu },
     { id: "projects", label: "Progress", icon: FolderKanban },
     { id: "delivery", label: "Delivery", icon: PackageOpen },
+    { id: "payments", label: "Payments", icon: Receipt },
     { id: "orders", label: "Orders", icon: Package },
     { id: "reviews", label: "Reviews", icon: Star },
     { id: "research", label: "Research", icon: FileText },
@@ -410,6 +414,7 @@ function AdminPage() {
         {tab === "projects" ? <ProjectsPanel /> : null}
 
         {tab === "delivery" ? <DeliveryPanel /> : null}
+        {tab === "payments" ? <PaymentsPanel /> : null}
 
         {tab === "orders" ? (
           <div className="space-y-3">

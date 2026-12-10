@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { listCatalogSections } from "@/lib/server/catalog-sections";
 import {
   clientIp,
   json,
@@ -26,11 +27,20 @@ export const Route = createFileRoute("/api/admin/whitelist/machines")({
           const machines = productKey
             ? await listMachinesByProductKey(productKey)
             : await listMachines();
+          const custom = await listCatalogSections();
+          const packages = [
+            ...listWhitelistPackages(),
+            ...custom.map((s) => ({
+              id: s.id,
+              label: `${s.title} software`,
+              category: s.id,
+            })),
+          ];
 
           if (includePackages) {
             return json({
               machines,
-              packages: listWhitelistPackages(),
+              packages,
               generalKey: GENERAL_WHITELIST_KEY,
             });
           }
@@ -39,7 +49,7 @@ export const Route = createFileRoute("/api/admin/whitelist/machines")({
             return json({
               machines,
               productKey,
-              packages: listWhitelistPackages(),
+              packages,
               generalKey: GENERAL_WHITELIST_KEY,
             });
           }

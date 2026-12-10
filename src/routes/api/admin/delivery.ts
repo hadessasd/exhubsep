@@ -7,6 +7,10 @@ import {
   deliveryDownloadPath,
 } from "@/lib/server/delivery";
 import {
+  listCatalogSections,
+  sectionDeliveryPresets,
+} from "@/lib/server/catalog-sections";
+import {
   json,
   jsonError,
   requireAdminFromRequest,
@@ -18,13 +22,17 @@ export const Route = createFileRoute("/api/admin/delivery")({
       GET: async ({ request }) => {
         try {
           await requireAdminFromRequest(request);
-          const assets = await listDeliveryAssets();
+          const [assets, sections] = await Promise.all([
+            listDeliveryAssets(),
+            listCatalogSections(),
+          ]);
           return json({
             assets: assets.map((a) => ({
               ...a,
               downloadPath: a.hasFileBlob ? deliveryDownloadPath(a.id) : null,
             })),
-            presets: DELIVERY_SCOPE_PRESETS,
+            presets: [...DELIVERY_SCOPE_PRESETS, ...sectionDeliveryPresets(sections)],
+            sections: sections.map((s) => ({ id: s.id, title: s.title })),
           });
         } catch (err) {
           return jsonError(err, 403);

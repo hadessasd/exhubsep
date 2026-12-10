@@ -14,6 +14,7 @@ import {
   whitelistCategoryFromProductKey,
   SOFTWARE_WHITELIST_CATEGORIES,
 } from "@/lib/data/catalog";
+import { listCatalogSectionIds } from "@/lib/server/catalog-sections";
 
 export {
   GENERAL_WHITELIST_KEY,
@@ -200,6 +201,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS machine_whitelist_hash_product_uidx
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS approx_location TEXT`,
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS ipv4 TEXT`,
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS ipv6 TEXT`,
+      `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT`,
+      `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS billing_mode TEXT`,
     ]) {
       try {
         await sql.query(col);
@@ -1016,6 +1019,12 @@ export type ManualAuthKeyRow = {
 
 const SOFTWARE_CATS = new Set(["sat", "act", "gre", "gmat", "proctor"]);
 
+async function isAllowedSoftwareCategory(category: string): Promise<boolean> {
+  if (SOFTWARE_CATS.has(category) || category === GENERAL_WHITELIST_KEY) return true;
+  const custom = await listCatalogSectionIds();
+  return custom.includes(category);
+}
+
 
 /** Stripe (or similar) purchase → one active auth code for the software category. No serial. */
 export async function issuePurchaseAuthKey(input: {
@@ -1025,13 +1034,17 @@ export async function issuePurchaseAuthKey(input: {
   os?: string | null;
   keyName?: string;
   note?: string | null;
+  /** Null = one-time access until an admin revokes it. */
+  expiresAt?: string | null;
+  billingMode?: "one_time" | "recurring" | null;
+  stripeSubscriptionId?: string | null;
 }): Promise<{ row: MachineRow; authCode: string; created: boolean }> {
   await ensureMachineTable();
   const sql = await getSql();
   const sessionId = input.stripeSessionId.trim();
   if (!sessionId) throw new Error("stripeSessionId required");
   const category = normalizeWhitelistProductKey(input.productKey);
-  if (!SOFTWARE_CATS.has(category) && category !== GENERAL_WHITELIST_KEY) {
+  if (!(await isAllowedSoftwareCategory(category))) {
     throw new Error(`Not a software category: ${category}`);
   }
 
@@ -1046,9 +1059,20 @@ export async function issuePurchaseAuthKey(input: {
   `) as Array<Record<string, unknown>>;
   if (existing[0]) {
     const m = rowToMachine(existing[0]);
+    if (input.expiresAt || input.stripeSubscriptionId || input.billingMode) {
+      await sql`
+        UPDATE machine_whitelist SET
+          expires_at = COALESCE(expires_at, ${input.expiresAt ?? null}),
+          stripe_subscription_id = COALESCE(${input.stripeSubscriptionId ?? null}, stripe_subscription_id),
+          billing_mode = COALESCE(${input.billingMode ?? null}, billing_mode),
+          updated_at = now()
+        WHERE id = ${m.id} AND status <> 'blocked'
+      `;
+    }
+    const refreshed = (await getMachineById(m.id)) ?? m;
     return {
-      row: m,
-      authCode: m.sessionToken!,
+      row: refreshed,
+      authCode: refreshed.sessionToken!,
       created: false,
     };
   }
@@ -1063,13 +1087,19 @@ export async function issuePurchaseAuthKey(input: {
     input.note?.trim() ||
     `Stripe purchase auth code for category ${category} (no serial)`;
 
+  const expiresAt = input.expiresAt?.trim() ? input.expiresAt : null;
+  const billingMode = input.billingMode === "recurring" ? "recurring" : input.billingMode === "one_time" ? "one_time" : null;
+  const subscriptionId = input.stripeSubscriptionId?.trim() || null;
+
   await sql`
     INSERT INTO machine_whitelist (
       id, key_name, machine_id_hash, serial_number, hostname, note, status,
-      expires_at, session_token, product_key, source, stripe_session_id, os
+      expires_at, session_token, product_key, source, stripe_session_id, os,
+      stripe_subscription_id, billing_mode
     ) VALUES (
       ${id}, ${keyName}, ${null}, ${null}, ${null}, ${note}, 'active',
-      ${null}, ${token}, ${category}, 'stripe', ${sessionId}, ${os}
+      ${expiresAt}, ${token}, ${category}, 'stripe', ${sessionId}, ${os},
+      ${subscriptionId}, ${billingMode}
     )
   `;
 
@@ -1089,9 +1119,9 @@ export async function createManualAuthKey(input: {
 }): Promise<ManualAuthKeyRow> {
   await ensureMachineTable();
   const category = normalizeWhitelistProductKey(input.category);
-  if (!SOFTWARE_CATS.has(category)) {
+  if (!(await isAllowedSoftwareCategory(category)) || category === GENERAL_WHITELIST_KEY) {
     throw new Error(
-      "Category must be sat, act, gre, gmat, or proctor (not general / research)",
+      "Category must be a software section (sat, act, gre, gmat, proctor, or a section you created)",
     );
   }
   const sql = await getSql();
@@ -1237,7 +1267,7 @@ export async function revokeManualAuthKey(id: string): Promise<void> {
   const row = rows[0];
   if (!row) throw new Error("Key not found");
   const pk = normalizeWhitelistProductKey(String(row.product_key || ""));
-  if (!SOFTWARE_CATS.has(pk) && pk !== "general") {
+  if (!(await isAllowedSoftwareCategory(pk))) {
     throw new Error("Not a software auth key");
   }
   await sql`

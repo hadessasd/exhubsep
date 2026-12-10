@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { Apple, Link2, Monitor, RefreshCw, Shield, Trash2, Upload } from "lucide-react";
 import { BuyerPreviewCard } from "@/components/admin/buyer-preview-modal";
 import { ShowcaseVideosPanel } from "@/components/admin/showcase-videos-panel";
+import { CatalogSectionsPanel } from "@/components/admin/catalog-sections-panel";
+import { getProductBySlug } from "@/lib/data/catalog";
 
 type Asset = {
   id: string;
@@ -38,6 +40,20 @@ type PayLink = {
   resolvedUrl: string;
   source: "admin" | "catalog" | "empty";
   notes: string | null;
+  billingMode?: "one_time" | "recurring";
+  billingInterval?: "week" | "month" | "year";
+  shortDescription?: string | null;
+  longDescription?: string | null;
+  featuresText?: string | null;
+};
+
+type LinkDraft = {
+  url: string;
+  billingMode: "one_time" | "recurring";
+  billingInterval: "week" | "month" | "year";
+  shortDescription: string;
+  longDescription: string;
+  featuresText: string;
 };
 
 export function DeliveryPanel() {
@@ -60,7 +76,8 @@ export function DeliveryPanel() {
   const [clearFileBlob, setClearFileBlob] = useState(false);
   const [hasExistingBlob, setHasExistingBlob] = useState(false);
   const [savingLinkKey, setSavingLinkKey] = useState<string | null>(null);
-  const [linkDrafts, setLinkDrafts] = useState<Record<string, string>>({});
+  const [linkDrafts, setLinkDrafts] = useState<Record<string, LinkDraft>>({});
+  const [extraCategories, setExtraCategories] = useState<Array<{ id: string; title: string }>>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,15 +90,26 @@ export function DeliveryPanel() {
       if (!delRes.ok) throw new Error(delData?.error || "Failed");
       setAssets(delData.assets || []);
       setPresets(delData.presets || []);
+      setExtraCategories(delData.sections || []);
 
       if (linkRes.ok) {
         const linkData = await linkRes.json();
         const list = (linkData.links || []) as PayLink[];
         setLinks(list);
-        const drafts: Record<string, string> = {};
+        const drafts: Record<string, LinkDraft> = {};
         for (const l of list) {
-          drafts[l.productKey] =
-            l.source === "admin" ? l.paymentLinkUrl : l.paymentLinkUrl || "";
+          const catalog = getProductBySlug(l.productKey);
+          drafts[l.productKey] = {
+            url: l.source === "admin" ? l.paymentLinkUrl : l.paymentLinkUrl || "",
+            billingMode: l.billingMode === "recurring" ? "recurring" : "one_time",
+            billingInterval:
+              l.billingInterval === "week" || l.billingInterval === "year"
+                ? l.billingInterval
+                : "month",
+            shortDescription: l.shortDescription ?? catalog?.shortDescription ?? "",
+            longDescription: l.longDescription ?? catalog?.longDescription ?? "",
+            featuresText: l.featuresText ?? (catalog?.features || []).join("\n"),
+          };
         }
         setLinkDrafts(drafts);
       }
@@ -245,6 +273,7 @@ export function DeliveryPanel() {
     setSavingLinkKey(productKey);
     try {
       const row = links.find((l) => l.productKey === productKey);
+      const draft = linkDrafts[productKey];
       const res = await fetch("/api/admin/payment-links", {
         method: "POST",
         credentials: "include",
@@ -254,8 +283,13 @@ export function DeliveryPanel() {
           label: row?.label,
           examFamily: row?.examFamily,
           tier: row?.tier,
-          paymentLinkUrl: (linkDrafts[productKey] ?? "").trim(),
+          paymentLinkUrl: (draft?.url ?? "").trim(),
           notes: row?.notes,
+          billingMode: draft?.billingMode ?? "one_time",
+          billingInterval: draft?.billingInterval ?? "month",
+          shortDescription: draft?.shortDescription ?? "",
+          longDescription: draft?.longDescription ?? "",
+          featuresText: draft?.featuresText ?? "",
         }),
       });
       const data = await res.json();
@@ -269,12 +303,23 @@ export function DeliveryPanel() {
     }
   }
 
-  const gmatGreLinks = links.filter(
-    (l) => l.examFamily === "gmat" || l.examFamily === "gre",
-  );
-  const otherLinks = links.filter(
-    (l) => l.examFamily !== "gmat" && l.examFamily !== "gre",
-  );
+  function patchDraft(productKey: string, patch: Partial<LinkDraft>) {
+    setLinkDrafts((prev) => ({
+      ...prev,
+      [productKey]: {
+        url: "",
+        billingMode: "one_time",
+        billingInterval: "month",
+        shortDescription: "",
+        longDescription: "",
+        featuresText: "",
+        ...prev[productKey],
+        ...patch,
+      },
+    }));
+  }
+
+  const examLinks = [...links].sort((a, b) => a.productKey.localeCompare(b.productKey));
 
   return (
     <div className="space-y-6">
@@ -286,9 +331,8 @@ export function DeliveryPanel() {
           </h2>
           <p className="text-sm text-fg-muted">
             Assign a distinct <strong>macOS</strong> and <strong>Windows</strong>{" "}
-            build per exam/tier (SAT → SAT software, GRE → GRE, …). Proctor /
-            lockdown tools share one <strong>universal</strong> delivery pack.
-            Configure GMAT/GRE Stripe Payment Links below when ready.
+            build per exam/tier. SAT and ACT sell Pro and Premium only. Add more
+            exam sections below, then set each package to one-time or recurring.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>
@@ -298,105 +342,95 @@ export function DeliveryPanel() {
       </div>
 
       <BuyerPreviewCard />
+      <CatalogSectionsPanel />
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Link2 className="h-4 w-4 text-primary" />
-            Stripe Payment Links (GMAT / GRE)
+            Package copy & billing
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-fg-muted">
-            SAT/ACT Standard · Pro · Premium already use the live Payment Links
-            in code. Paste GMAT/GRE links here when ready — empty placeholders
-            are intentional (no fake Stripe URLs).
+            Edit the short description, full description, and feature list for each
+            SAT, ACT, GRE, and GMAT package. One-time keeps the whitelist active
+            until you revoke it. Recurring expires at the end of the billing period
+            and renews when Stripe sends <code className="font-mono">invoice.paid</code>.
+            The Stripe Payment Link must use a matching one-time or recurring Price.
           </p>
-          {gmatGreLinks.length === 0 && !loading ? (
-            <p className="text-sm text-muted">No GMAT/GRE rows yet — refresh after migrate.</p>
-          ) : null}
-          {gmatGreLinks.map((l) => (
-            <div
-              key={l.productKey}
-              className="grid gap-2 rounded-xl border border-border bg-bg-soft/40 p-3 sm:grid-cols-[140px_1fr_auto]"
-            >
-              <div>
-                <p className="text-sm font-semibold text-fg">
-                  {l.label || l.productKey}
-                </p>
-                <Badge variant="outline" className="mt-1 font-mono text-[10px]">
-                  {l.productKey}
-                </Badge>
-                <p className="mt-1 text-[10px] text-muted">
-                  {l.source === "empty"
-                    ? "Not configured"
-                    : l.source === "admin"
-                      ? "Admin override"
-                      : "Catalog default"}
-                </p>
-              </div>
-              <Input
-                value={linkDrafts[l.productKey] ?? ""}
-                onChange={(e) =>
-                  setLinkDrafts((prev) => ({
-                    ...prev,
-                    [l.productKey]: e.target.value,
-                  }))
-                }
-                placeholder="https://buy.stripe.com/… (empty until ready)"
-                className="font-mono text-xs"
-              />
-              <Button
-                type="button"
-                size="sm"
-                disabled={savingLinkKey === l.productKey}
-                onClick={() => void saveLink(l.productKey)}
-              >
-                {savingLinkKey === l.productKey ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          ))}
-
-          <details className="rounded-xl border border-border p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-fg">
-              SAT / ACT / other Payment Links (optional overrides)
-            </summary>
-            <div className="mt-3 space-y-2">
-              {otherLinks.map((l) => (
-                <div
-                  key={l.productKey}
-                  className="grid gap-2 sm:grid-cols-[140px_1fr_auto]"
-                >
-                  <div className="text-xs font-medium text-fg-muted">
-                    {l.productKey}
-                    <div className="text-[10px] text-muted">
-                      resolved: {l.resolvedUrl ? "yes" : "empty"} ({l.source})
-                    </div>
-                  </div>
+          {examLinks.map((l) => {
+            const draft = linkDrafts[l.productKey];
+            return (
+              <div key={l.productKey} className="space-y-2 rounded-xl border border-border bg-bg-soft/40 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-fg">{l.label || l.productKey}</p>
+                  <Badge variant="outline" className="font-mono text-[10px]">{l.productKey}</Badge>
+                  <span className="text-[10px] text-muted">
+                    {l.source === "empty" ? "Link not set" : l.source === "admin" ? "Admin link" : "Catalog link"}
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-[1fr_140px_140px]">
                   <Input
-                    value={linkDrafts[l.productKey] ?? ""}
-                    onChange={(e) =>
-                      setLinkDrafts((prev) => ({
-                        ...prev,
-                        [l.productKey]: e.target.value,
-                      }))
-                    }
-                    placeholder="Override buy.stripe.com URL (optional)"
+                    value={draft?.url ?? ""}
+                    onChange={(e) => patchDraft(l.productKey, { url: e.target.value })}
+                    placeholder="https://buy.stripe.com/…"
                     className="font-mono text-xs"
                   />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={savingLinkKey === l.productKey}
-                    onClick={() => void saveLink(l.productKey)}
+                  <select
+                    className="h-10 rounded-xl border border-border bg-surface px-2 text-sm"
+                    value={draft?.billingMode ?? "one_time"}
+                    onChange={(e) =>
+                      patchDraft(l.productKey, {
+                        billingMode: e.target.value === "recurring" ? "recurring" : "one_time",
+                      })
+                    }
                   >
-                    Save
-                  </Button>
+                    <option value="one_time">One-time</option>
+                    <option value="recurring">Recurring</option>
+                  </select>
+                  <select
+                    className="h-10 rounded-xl border border-border bg-surface px-2 text-sm"
+                    value={draft?.billingInterval ?? "month"}
+                    disabled={(draft?.billingMode ?? "one_time") !== "recurring"}
+                    onChange={(e) =>
+                      patchDraft(l.productKey, {
+                        billingInterval:
+                          e.target.value === "week" || e.target.value === "year" ? e.target.value : "month",
+                      })
+                    }
+                  >
+                    <option value="week">Weekly</option>
+                    <option value="month">Monthly</option>
+                    <option value="year">Yearly</option>
+                  </select>
                 </div>
-              ))}
-            </div>
-          </details>
+                <Input
+                  value={draft?.shortDescription ?? ""}
+                  placeholder="Short description"
+                  onChange={(e) => patchDraft(l.productKey, { shortDescription: e.target.value })}
+                />
+                <Textarea
+                  value={draft?.longDescription ?? ""}
+                  placeholder="Full description"
+                  onChange={(e) => patchDraft(l.productKey, { longDescription: e.target.value })}
+                />
+                <Textarea
+                  value={draft?.featuresText ?? ""}
+                  placeholder="Features, one per line"
+                  onChange={(e) => patchDraft(l.productKey, { featuresText: e.target.value })}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={savingLinkKey === l.productKey}
+                  onClick={() => void saveLink(l.productKey)}
+                >
+                  {savingLinkKey === l.productKey ? "Saving…" : "Save package"}
+                </Button>
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
 
@@ -470,7 +504,8 @@ export function DeliveryPanel() {
                     ["gmat", "all"],
                     ["gre", "all"],
                     ["proctor", "universal"],
-                  ] as const
+                    ...extraCategories.map((s) => [s.id, "all"] as [string, string]),
+                  ] as Array<[string, string]>
                 ).map(([exam, tier]) => {
                   const macKey =
                     exam === "proctor"
@@ -575,7 +610,8 @@ export function DeliveryPanel() {
                     ["gre", "GRE"],
                     ["gmat", "GMAT"],
                     ["proctor", "Proctor"],
-                  ] as const
+                    ...extraCategories.map((s) => [s.id, s.title] as [string, string]),
+                  ] as Array<[string, string]>
                 ).map(([value, labelText]) => (
                   <button
                     key={value}
@@ -598,9 +634,9 @@ export function DeliveryPanel() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Scope · tier</Label>
               <p className="text-[11px] text-fg-muted">
-                <strong>All category</strong> covers every tier (Standard/Pro/Premium)
-                for this exam. Buyer of e.g. SAT Pro uses tier-specific delivery if
-                set, otherwise falls back to All SAT.
+                <strong>All category</strong> covers every tier for this exam.
+                SAT and ACT no longer have a Standard package. Buyer of e.g. SAT Pro
+                uses tier-specific delivery if set, otherwise falls back to All SAT.
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -608,10 +644,12 @@ export function DeliveryPanel() {
                     ? ([["all", "All proctor (universal)"]] as const)
                     : ([
                         ["all", `All ${category.toUpperCase()}`],
-                        ["standard", `${category.toUpperCase()} Standard only`],
+                        ...(category === "sat" || category === "act"
+                          ? []
+                          : [["standard", `${category.toUpperCase()} Standard only`] as [string, string]]),
                         ["pro", `${category.toUpperCase()} Pro only`],
                         ["premium", `${category.toUpperCase()} Premium only`],
-                      ] as const)
+                      ] as Array<[string, string]>)
                 ).map(([value, labelText]) => (
                   <button
                     key={value}
