@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Shell } from "@/components/layout/shell";
 import { HeroSearch } from "@/components/home/hero-search";
 import { ScoreVouches } from "@/components/home/score-vouches";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -23,19 +22,22 @@ import {
 import { ProductCard } from "@/components/products/product-card";
 import { CategoryShowcaseVideo } from "@/components/home/category-showcase-video";
 import { Reveal } from "@/components/home/reveal";
-import { TierComparison } from "@/components/home/tier-comparison";
+import { cn, formatUsd } from "@/lib/utils";
 import {
   ArrowRight,
-  ShieldCheck,
-  Zap,
-  Wallet,
-  Percent,
-  FileText,
-  Briefcase,
-  Shield,
-  GraduationCap,
   BookOpen,
+  Briefcase,
+  Check,
+  FileText,
+  GraduationCap,
+  Percent,
   Send,
+  Shield,
+  ShieldCheck,
+  Trophy,
+  Wallet,
+  Wrench,
+  Zap,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -64,6 +66,9 @@ const SECTION_NAV = [
   { id: "section-gre", label: "GRE" },
   { id: "section-gmat", label: "GMAT" },
   { id: "section-proctoring", label: "Proctor" },
+  { id: "section-contests", label: "Contests" },
+  { id: "section-tools", label: "Tools" },
+  { id: "section-research", label: "Services" },
 ] as const;
 
 function HomePage() {
@@ -79,10 +84,18 @@ function HomePage() {
   const { isAdmin } = Route.useRouteContext();
   const catalog = usePublicCatalog();
   const bundle = PRODUCTS.find((p) => p.category === "bundle");
-  const sat = getProductsByCategory("sat").map((p) => applyOverride(p, catalog.items));
-  const act = getProductsByCategory("act").map((p) => applyOverride(p, catalog.items));
-  const gmat = getProductsByCategory("gmat").map((p) => applyOverride(p, catalog.items));
-  const gre = getProductsByCategory("gre").map((p) => applyOverride(p, catalog.items));
+  const sat = getProductsByCategory("sat").map((p) =>
+    applyOverride(p, catalog.items),
+  );
+  const act = getProductsByCategory("act").map((p) =>
+    applyOverride(p, catalog.items),
+  );
+  const gmat = getProductsByCategory("gmat").map((p) =>
+    applyOverride(p, catalog.items),
+  );
+  const gre = getProductsByCategory("gre").map((p) =>
+    applyOverride(p, catalog.items),
+  );
   const jumpNav = [
     ...SECTION_NAV,
     ...catalog.sections.map((s) => ({ id: `section-${s.id}`, label: s.title })),
@@ -93,57 +106,23 @@ function HomePage() {
 
   return (
     <Shell isAdmin={isAdmin}>
-      <div className="pb-12 pt-6 sm:pt-10">
+      <div className="pb-16 pt-5 sm:pt-8">
         <HeroSearch />
 
-        {/* Prominent Telegram */}
-        <Reveal className="mx-auto mt-7 max-w-6xl px-4 sm:px-6">
-          <a
-            href={SUPPORT_TELEGRAM_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative flex flex-col overflow-hidden rounded-3xl border-[2.5px] border-border-strong bg-gradient-to-r from-[#1d9bd5] via-[#2AABEE] to-[#6ec8f5] p-[1px] shadow-lg transition hover:shadow-xl sm:flex-row"
-          >
-            <div className="flex flex-1 flex-col gap-3 rounded-[1.4rem] bg-[#0e7fb8]/95 px-5 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
-              <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
-                  <Send className="h-6 w-6" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-white/80">
-                    Community · Support · Updates
-                  </p>
-                  <p className="mt-1 font-display text-xl font-bold sm:text-2xl">
-                    Telegram · @{SUPPORT_TELEGRAM}
-                  </p>
-                  <p className="mt-1 max-w-xl text-sm text-white/85">
-                    Join for delivery help, score pathways, and proctor tips —
-                    same handle linked in the header and footer.
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center justify-center gap-2 self-start rounded-2xl bg-white px-5 py-3 text-sm font-bold text-[#0e7fb8] shadow-sm transition group-hover:scale-[1.02] sm:self-center">
-                Open Telegram
-                <ArrowRight className="h-4 w-4" />
-              </span>
-            </div>
-          </a>
-        </Reveal>
-
-        {/* Jump nav for neat exam sections */}
+        {/* Sleek horizontal jump navigation (mobile swipeable, desktop wrapped) */}
         <nav
           aria-label="Exam sections"
           className="mx-auto mt-6 max-w-6xl px-4 sm:px-6"
         >
-          <div className="comic-panel flex flex-wrap items-center gap-2 bg-surface/95 p-2">
-            <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+          <div className="comic-panel flex items-center gap-1.5 overflow-x-auto bg-surface/95 p-2 [-ms-overflow-style:none] [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
+            <span className="shrink-0 px-2.5 text-[11px] font-bold uppercase tracking-wider text-muted">
               Jump to
             </span>
             {jumpNav.map((s) => (
               <a
                 key={s.id}
                 href={`#${s.id}`}
-                className="rounded-xl px-3 py-1.5 text-sm font-semibold text-fg transition hover:bg-primary-soft hover:text-primary"
+                className="shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold text-fg-muted transition hover:bg-primary-soft hover:text-primary sm:text-sm"
               >
                 {s.label}
               </a>
@@ -151,44 +130,43 @@ function HomePage() {
           </div>
         </nav>
 
-        <div className="mt-8 sm:mt-10">
-          <ScoreVouches />
-        </div>
-
-        <section className="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
+        {/* Value pillars — compact executive grid */}
+        <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 icon: ShieldCheck,
-                title: "Secure checkout",
-                body: "Gift cards + BTC, SOL, ETH, BitPay & more",
+                title: "Instant Stripe & crypto",
+                body: "Card, Apple Pay, SOL, USDC, ETH, LTC & G2A vouchers",
               },
               {
                 icon: Zap,
                 title: "Universal proctor",
-                body: "One stack for LockDown, Honorlock, Proctorio & 30+",
+                body: "One weekly plan for LockDown, Honorlock, Proctorio & 30+",
               },
               {
                 icon: Percent,
-                title: "Live crypto checkout",
-                body: "SOL · USDC · ETH · LTC with QR + G2A voucher option",
+                title: "Auto auth key",
+                body: "48-hex key issued immediately after verified checkout",
               },
               {
                 icon: Wallet,
-                title: "Crypto friendly",
-                body: "On-chain wallets or hosted rails — paste TX / invoice",
+                title: "macOS & Windows",
+                body: "Dedicated builds with direct download links on /activate",
               },
             ].map((item) => (
               <Card
                 key={item.title}
                 className="comic-panel card-hover bg-surface/95"
               >
-                <CardContent className="flex gap-3 p-5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                <CardContent className="flex items-start gap-3 p-4">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
                     <item.icon className="h-5 w-5" />
                   </span>
-                  <div>
-                    <p className="text-sm font-semibold text-fg">{item.title}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-fg">
+                      {item.title}
+                    </p>
                     <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
                       {item.body}
                     </p>
@@ -199,13 +177,51 @@ function HomePage() {
           </div>
         </section>
 
+        {/* Compact Telegram & Score Vouches row */}
+        <div className="mx-auto mt-6 max-w-6xl space-y-5 px-4 sm:px-6">
+          <Reveal>
+            <a
+              href={SUPPORT_TELEGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex flex-col items-start justify-between gap-4 rounded-2xl border border-sky-500/30 bg-gradient-to-r from-[#0f172a] via-[#132a4a] to-[#0e7490] px-5 py-4 text-white shadow-md transition hover:shadow-lg sm:flex-row sm:items-center sm:px-6"
+            >
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
+                  <Send className="h-5 w-5 text-sky-200" />
+                </span>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/90">
+                    Community · Direct Support · Updates
+                  </p>
+                  <p className="font-display text-lg font-bold sm:text-xl">
+                    Telegram · @{SUPPORT_TELEGRAM}
+                  </p>
+                  <p className="text-xs text-slate-200/85 sm:text-sm">
+                    Live activation help, score pathways, and proctor release alerts.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 shadow-sm transition group-hover:translate-x-0.5 sm:text-sm">
+                Open Telegram
+                <ArrowRight className="h-4 w-4" />
+              </span>
+            </a>
+          </Reveal>
+        </div>
+
+        <div className="mt-6">
+          <ScoreVouches />
+        </div>
+
         <div id="section-products" className="scroll-mt-24" />
 
+        {/* Exam pathways — clean multi-column card grids */}
         <CatalogBlock
           id="section-sat"
           eyebrow="Exam pathway"
           title="SAT"
-          subtitle="Pro · Premium — macOS & Windows software delivery"
+          subtitle="Pro & Premium — dedicated macOS & Windows builds with instant auth key"
           icon={GraduationCap}
           products={sat}
           showcaseCategory="sat"
@@ -219,7 +235,7 @@ function HomePage() {
           id="section-act"
           eyebrow="Exam pathway"
           title="ACT"
-          subtitle="Pro · Premium — distinct ACT builds per OS"
+          subtitle="Pro & Premium — distinct ACT builds per OS with instant auth key"
           icon={BookOpen}
           products={act}
           showcaseCategory="act"
@@ -233,7 +249,7 @@ function HomePage() {
           id="section-gre"
           eyebrow="Exam pathway"
           title="GRE"
-          subtitle="Standard · Pro · Premium — Payment Links via admin when ready"
+          subtitle="Standard · Pro · Premium — complete Quant, Verbal & AWA suite"
           icon={BookOpen}
           products={gre}
           showcaseCategory="gre"
@@ -247,7 +263,7 @@ function HomePage() {
           id="section-gmat"
           eyebrow="Exam pathway"
           title="GMAT"
-          subtitle="Standard · Pro · Premium — Payment Links via admin when ready"
+          subtitle="Standard · Pro · Premium — GMAT Focus Quant, Verbal & Data Insights"
           icon={GraduationCap}
           products={gmat}
           showcaseCategory="gmat"
@@ -265,7 +281,9 @@ function HomePage() {
             title={section.title}
             subtitle={section.subtitle || "Packages in this section"}
             icon={GraduationCap}
-            products={section.packages.map((pkg) => packageToProduct(section, pkg))}
+            products={section.packages.map((pkg) =>
+              packageToProduct(section, pkg),
+            )}
             billingLookup={(productId) => {
               const pkg = section.packages.find((p) => p.id === productId);
               return pkg
@@ -275,140 +293,173 @@ function HomePage() {
           />
         ))}
 
-        <section
-          id="section-proctoring"
-          className="mx-auto mt-16 scroll-mt-24 max-w-6xl px-4 sm:px-6"
-        >
-          <div className="mb-6 flex items-start gap-3 border-b border-border/80 pb-4">
-            <span className="mt-0.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-              <Shield className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-                Proctoring
-              </p>
-              <h2 className="font-display text-2xl font-bold text-fg sm:text-3xl">
-                Every proctor app, one plan
-              </h2>
-            </div>
-          </div>
-          <div className="comic-panel category-box bg-surface p-4 sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-display text-3xl font-bold text-fg">
-                  ${PROCTOR_WEEKLY_PRICE.toFixed(2)}
-                  <span className="ml-1 text-base font-semibold text-fg-muted">/ week</span>
-                </p>
-                <p className="mt-2 max-w-xl text-sm text-fg-muted">
-                  LockDown Browser, Honorlock, and the rest of the list. A confirmed
-                  payment keeps the serial. Cancel in account settings and it stays
-                  until the paid week ends. A missed renewal removes it.
-                </p>
-              </div>
-              {weekly ? (
-                <Link to="/products/$slug" params={{ slug: weekly.slug }}>
-                  <Button className="btn-comic">
-                    Get the weekly plan
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-              ) : null}
-            </div>
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {PROCTOR_SOFTWARE_NAMES.map((name) => (
-                <li
-                  key={name}
-                  className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-fg"
-                >
-                  {name}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {bundle ? (
+        {/* Universal Proctor Plan — neat split executive card */}
+        <Reveal>
           <section
-            id="section-bundle"
-            className="mx-auto mt-16 scroll-mt-24 max-w-6xl px-4 sm:px-6"
+            id="section-proctoring"
+            className="mx-auto mt-14 scroll-mt-24 max-w-6xl px-4 sm:px-6"
           >
             <SectionHeading
-              eyebrow="Value pack"
-              title="Pro bundle"
-              subtitle="SAT + ACT + lockdown stack in one checkout"
+              eyebrow="Proctoring"
+              title="Every proctor app, one weekly plan"
+              subtitle="One active auth key covers LockDown Browser, Honorlock, Proctorio, Examplify & 30+ suites"
+              icon={Shield}
             />
-            <ProductCard product={bundle} featured />
+            <div className="comic-panel overflow-hidden bg-surface">
+              <div className="grid gap-0 lg:grid-cols-12">
+                <div className="flex flex-col justify-between gap-4 border-b border-border/80 bg-gradient-to-br from-primary-soft/55 via-surface to-surface p-5 sm:p-6 lg:col-span-5 lg:border-b-0 lg:border-r">
+                  <div>
+                    <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary">
+                      Universal Access
+                    </span>
+                    <p className="mt-3 font-display text-3xl font-bold text-fg sm:text-4xl">
+                      ${PROCTOR_WEEKLY_PRICE.toFixed(2)}
+                      <span className="ml-1.5 text-sm font-semibold text-fg-muted">
+                        / week
+                      </span>
+                    </p>
+                    <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+                      Active while your Stripe week is paid. Cancel anytime in account settings — access continues cleanly through the end of the paid period.
+                    </p>
+                  </div>
+                  {weekly ? (
+                    <Link
+                      to="/products/$slug"
+                      params={{ slug: weekly.slug }}
+                      className="w-full sm:w-auto"
+                    >
+                      <Button className="btn-comic w-full sm:w-auto" size="lg">
+                        Get weekly plan
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                  ) : null}
+                </div>
+                <div className="p-5 sm:p-6 lg:col-span-7">
+                  <p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted">
+                    Supported proctoring &amp; lockdown suites
+                  </p>
+                  <ul className="flex flex-wrap gap-1.5 sm:gap-2">
+                    {PROCTOR_SOFTWARE_NAMES.map((name) => (
+                      <li
+                        key={name}
+                        className="rounded-full border border-border bg-bg-soft/75 px-3 py-1 text-xs font-medium text-fg"
+                      >
+                        {name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
           </section>
+        </Reveal>
+
+        {bundle ? (
+          <Reveal>
+            <section
+              id="section-bundle"
+              className="mx-auto mt-14 scroll-mt-24 max-w-6xl px-4 sm:px-6"
+            >
+              <SectionHeading
+                eyebrow="Value pack"
+                title="Pro bundle"
+                subtitle="SAT + ACT + lockdown stack in one streamlined checkout"
+                icon={GraduationCap}
+              />
+              <ProductCard product={bundle} featured />
+            </section>
+          </Reveal>
         ) : null}
 
         <CatalogBlock
           id="section-contests"
           eyebrow="Olympiads"
           title="Contests"
-          subtitle="USACO and major olympiads"
+          subtitle="USACO, AMC, AIME, IOI & major academic competitions"
+          icon={Trophy}
           products={contests}
           moreHref="/category/contests"
+          compact
         />
         <CatalogBlock
           id="section-tools"
           eyebrow="Extras"
           title="Tools"
-          subtitle="Useful extras for study & delivery"
+          subtitle="Setup assistance, dry-runs, and specialized study utilities"
+          icon={Wrench}
           products={tools}
           moreHref="/category/tools"
+          compact
         />
 
-        <section
-          id="section-research"
-          className="mx-auto mt-16 grid max-w-6xl scroll-mt-24 gap-4 px-4 sm:grid-cols-2 sm:px-6"
-        >
-          <Link to="/research" className="group">
-            <Card className="h-full border-border/80 bg-surface/95 card-hover">
-              <CardContent className="flex gap-4 p-6 sm:p-7">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-                  <FileText className="h-6 w-6" />
-                </span>
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-fg group-hover:text-primary">
-                    Research papers
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-fg-muted">
-                    Flat $800 package · free Q1/Q2 & add-ons · Stripe checkout
-                  </p>
-                  <span className="mt-3 inline-flex text-sm font-semibold text-primary">
-                    Open research quote →
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-          <div id="section-internships" className="scroll-mt-24">
-            <Link to="/internships" className="group">
-              <Card className="h-full border-border/80 bg-surface/95 card-hover">
-                <CardContent className="flex gap-4 p-6 sm:p-7">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-                    <Briefcase className="h-6 w-6" />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-xl font-semibold text-fg group-hover:text-primary">
-                      Internships
-                    </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-fg-muted">
-                      Field + state search · weekly salary estimate · max $1,200
-                      base
-                    </p>
-                    <span className="mt-3 inline-flex text-sm font-semibold text-primary">
-                      Open internship form →
+        {/* Research & Internships — paired executive service cards */}
+        <Reveal>
+          <section
+            id="section-research"
+            className="mx-auto mt-14 max-w-6xl scroll-mt-24 px-4 sm:px-6"
+          >
+            <SectionHeading
+              eyebrow="Concierge services"
+              title="Research papers &amp; internships"
+              subtitle="Private progress portal included after checkout — track milestones and download deliverables"
+              icon={Briefcase}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Link to="/research" className="group block">
+                <Card className="comic-panel card-hover h-full bg-surface/95">
+                  <CardContent className="flex h-full flex-col justify-between gap-4 p-6">
+                    <div className="flex gap-4">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                        <FileText className="h-6 w-6" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-xl font-bold text-fg group-hover:text-primary">
+                          Research papers
+                        </h3>
+                        <p className="mt-1 text-sm leading-relaxed text-fg-muted">
+                          Flat $800 package · Q1/Q2 journal targeting &amp; free add-ons · Stripe or crypto checkout.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                      Open research quote
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                     </span>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          </div>
-        </section>
+                  </CardContent>
+                </Card>
+              </Link>
+              <div id="section-internships" className="scroll-mt-24">
+                <Link to="/internships" className="group block h-full">
+                  <Card className="comic-panel card-hover h-full bg-surface/95">
+                    <CardContent className="flex h-full flex-col justify-between gap-4 p-6">
+                      <div className="flex gap-4">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                          <Briefcase className="h-6 w-6" />
+                        </span>
+                        <div>
+                          <h3 className="font-display text-xl font-bold text-fg group-hover:text-primary">
+                            Internships
+                          </h3>
+                          <p className="mt-1 text-sm leading-relaxed text-fg-muted">
+                            Field + region matching · weekly salary estimator · flat $750 placement package.
+                          </p>
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                        Open internship form
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </div>
+            </div>
+          </section>
+        </Reveal>
 
         {/* Closing telegram CTA */}
-        <div className="mx-auto mt-16 max-w-6xl px-4 text-center sm:px-6">
+        <div className="mx-auto mt-14 max-w-6xl px-4 text-center sm:px-6">
           <p className="text-sm text-fg-muted">
             Questions before checkout? Message us on Telegram{" "}
             <a
@@ -441,92 +492,128 @@ function SectionHeading({
   moreHref?: string;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-3.5">
       <div className="flex items-start gap-3">
         {Icon ? (
-          <span className="mt-0.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+          <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
             <Icon className="h-5 w-5" />
           </span>
         ) : null}
         <div>
           {eyebrow ? (
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+            <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-primary">
               {eyebrow}
             </p>
           ) : null}
-          <h2 className="font-display text-2xl font-bold text-fg sm:text-3xl">
+          <h2 className="font-display text-2xl font-bold text-fg sm:text-[1.7rem]">
             {title}
           </h2>
-          <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>
+          <p className="mt-0.5 text-sm text-fg-muted">{subtitle}</p>
         </div>
       </div>
       {moreHref ? (
         <a
           href={moreHref}
-          className="text-sm font-semibold text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
         >
           View all
+          <ArrowRight className="h-3.5 w-3.5" />
         </a>
       ) : null}
     </div>
   );
 }
 
-function ProductSection({
+function ProductGridCard({
   product,
   billingLabel,
+  compact = false,
 }: {
   product: (typeof PRODUCTS)[number];
   billingLabel?: string;
+  compact?: boolean;
 }) {
   const tier = product.tier;
-  const features = product.features.filter((f) => !/^everything in /i.test(f)).slice(0, 6);
+  const features = product.features
+    .filter((f) => !/^everything in /i.test(f))
+    .slice(0, compact ? 3 : 5);
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition hover:shadow-md">
-      <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_220px]">
-        <div className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+    <div
+      className={cn(
+        "card-hover comic-panel flex h-full flex-col justify-between overflow-hidden bg-surface",
+        tier === "pro" && "border-primary/35 ring-1 ring-primary/15",
+        tier === "premium" && "border-emerald-400/50 ring-1 ring-emerald-500/15",
+      )}
+    >
+      <div className={cn("flex flex-1 flex-col", compact ? "p-4 sm:p-5" : "p-5 sm:p-6")}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
               {product.sectionLabel ||
-                (product.category === "proctoring" ? "Proctor" : product.category.toUpperCase())}
+                (product.category === "proctoring"
+                  ? "Proctor"
+                  : product.category.toUpperCase())}
             </span>
             {tier ? (
-              <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold capitalize text-primary">
+              <span
+                className={cn(
+                  "tier-chip",
+                  tier === "standard" && "tier-chip-standard",
+                  tier === "pro" && "tier-chip-pro",
+                  tier === "premium" && "tier-chip-premium",
+                )}
+              >
                 {tier}
               </span>
             ) : null}
-            {product.badge ? (
-              <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-                {product.badge}
-              </span>
-            ) : null}
           </div>
-          <h3 className="mt-2 text-lg font-semibold text-fg sm:text-xl">{product.name}</h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{product.shortDescription}</p>
-          {features.length ? (
-            <ul className="mt-4 grid gap-1.5 sm:grid-cols-2">
-              {features.map((f) => (
-                <li key={f} className="flex items-start gap-2 text-sm text-fg-muted">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                  <span>{f}</span>
-                </li>
-              ))}
-            </ul>
+          {product.badge ? (
+            <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-[10px] font-bold text-accent">
+              {product.badge}
+            </span>
           ) : null}
         </div>
-        <div className="flex flex-col items-start justify-between gap-3 border-t border-border bg-bg-soft/40 p-5 sm:p-6 lg:border-l lg:border-t-0">
-          <div>
-            <p className="text-2xl font-bold text-fg">${product.priceUsd}</p>
-            <p className="mt-0.5 text-xs text-muted">{billingLabel || "one-time"}</p>
-          </div>
-          <Link
-            to="/products/$slug"
-            params={{ slug: product.slug }}
-            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-fg transition hover:bg-primary-hover"
-          >
-            View details
-          </Link>
+
+        <h3 className="mt-2.5 font-display text-lg font-bold text-fg">
+          {product.name}
+        </h3>
+        <p className="mt-1 text-xs leading-relaxed text-fg-muted sm:text-sm">
+          {product.shortDescription}
+        </p>
+
+        {features.length ? (
+          <ul className="mt-4 space-y-1.5">
+            {features.map((f) => (
+              <li
+                key={f}
+                className="flex items-start gap-2 text-xs text-fg-muted sm:text-[13px]"
+              >
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
+                <span>{f}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t border-border/80 bg-bg-soft/45 px-5 py-4">
+        <div>
+          <p className="font-display text-2xl font-bold text-fg">
+            {formatUsd(product.priceUsd)}
+          </p>
+          <p className="text-[11px] font-medium text-muted">
+            {billingLabel || "one-time"}
+          </p>
         </div>
+        <Link
+          to="/products/$slug"
+          params={{ slug: product.slug }}
+          className="btn-comic inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-fg transition hover:bg-primary-hover sm:text-sm"
+        >
+          View details
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </div>
     </div>
   );
@@ -542,6 +629,7 @@ function CatalogBlock({
   icon,
   showcaseCategory,
   billingLookup,
+  compact = false,
 }: {
   id?: string;
   eyebrow?: string;
@@ -550,17 +638,23 @@ function CatalogBlock({
   products: (typeof PRODUCTS)[number][];
   moreHref?: string;
   icon?: React.ComponentType<{ className?: string }>;
-  /** Homepage showcase video category key (sat|act|gre|gmat|proctor) */
   showcaseCategory?: string;
   billingLookup?: (productId: string) => string;
+  compact?: boolean;
 }) {
   if (!products.length) return null;
-  const hasTiers = products.some((p) => p.tier === "standard" || p.tier === "pro" || p.tier === "premium");
+  const gridCols =
+    products.length === 1
+      ? "grid-cols-1"
+      : products.length === 2
+        ? "grid-cols-1 md:grid-cols-2"
+        : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
+
   return (
     <Reveal>
       <section
         id={id}
-        className="mx-auto mt-16 scroll-mt-24 max-w-6xl px-4 sm:px-6"
+        className="mx-auto mt-14 scroll-mt-24 max-w-6xl px-4 sm:px-6"
       >
         <SectionHeading
           eyebrow={eyebrow}
@@ -569,18 +663,18 @@ function CatalogBlock({
           icon={icon}
           moreHref={moreHref}
         />
-        {/* Full-width product sections — one clean block per product */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           {showcaseCategory ? (
-            <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+            <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
               <CategoryShowcaseVideo category={showcaseCategory} />
             </div>
           ) : null}
-          <div className="space-y-4">
+          <div className={cn("grid gap-4", gridCols)}>
             {products.map((p) => (
-              <ProductSection
+              <ProductGridCard
                 key={p.id}
                 product={p}
+                compact={compact}
                 billingLabel={billingLookup ? billingLookup(p.id) : undefined}
               />
             ))}

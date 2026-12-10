@@ -3,6 +3,7 @@ import { ExternalLink, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StripeBuyButton } from "@/components/checkout/stripe-buy-button";
 import {
+  encodeStripeClientRef,
   withStripeClientReference,
   stripePaymentLinkForTier,
 } from "@/lib/data/stripe";
@@ -35,6 +36,7 @@ export function StripePaymentCheckout({
             checkoutUrl?: string;
             url?: string;
             configured?: boolean;
+            source?: string;
             billingMode?: string;
             billingInterval?: string;
           };
@@ -72,6 +74,12 @@ export function StripePaymentCheckout({
     );
   }
 
+  const clientRef = encodeStripeClientRef(product.id, agreementId);
+  const finalCheckoutUrl =
+    checkoutUrl && agreementId
+      ? withStripeClientReference(checkoutUrl, product.id, agreementId)
+      : checkoutUrl;
+
   if (checkoutUrl) {
     return (
       <div className="space-y-3 rounded-2xl border border-primary/25 bg-primary-soft/40 p-4">
@@ -81,20 +89,12 @@ export function StripePaymentCheckout({
           and <strong>app download</strong>.
         </p>
         <a
-          href={agreementId ? checkoutUrl : undefined}
+          href={agreementId ? finalCheckoutUrl : undefined}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => {
             if (!agreementId) {
               e.preventDefault();
-              return;
-            }
-            try {
-              const u = new URL(checkoutUrl);
-              u.searchParams.set("client_reference_id", `${product.id}~${agreementId}`);
-              e.currentTarget.href = u.toString();
-            } catch {
-              /* keep original */
             }
           }}
         >
@@ -134,7 +134,7 @@ export function StripePaymentCheckout({
         ) : (
           <StripeBuyButton
             buyButtonId={product.stripeBuyButtonId}
-            clientReferenceId={`${product.id}~${agreementId}`}
+            clientReferenceId={clientRef}
           />
         )}
       </div>

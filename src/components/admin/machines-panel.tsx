@@ -17,6 +17,7 @@ import {
   KeyRound,
   Copy,
   Trash2,
+  Unlock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -256,6 +257,20 @@ export function MachinesPanel() {
       await loadAuthKeys();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Revoke failed");
+    }
+  }
+
+  async function unbindAuthKey(id: string) {
+    if (!confirm("Reset the Mac hardware lock on this auth key? The next Mac that activates it will bind.")) return;
+    try {
+      await fetchJson("/api/admin/whitelist/auth-keys", {
+        method: "POST",
+        body: JSON.stringify({ action: "unbind", id }),
+      });
+      toast.success("Mac lock cleared — key can activate on a new Mac");
+      await loadAuthKeys();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unbind failed");
     }
   }
 
@@ -671,6 +686,7 @@ export function MachinesPanel() {
                           size="sm"
                           variant="outline"
                           className="h-7"
+                          title="Copy auth key"
                           onClick={() => {
                             void navigator.clipboard.writeText(k.authKey);
                             toast.success("Copied");
@@ -679,12 +695,25 @@ export function MachinesPanel() {
                           <Copy className="h-3 w-3" />
                         </Button>
                       ) : null}
+                      {k.clientFingerprint && eff === "active" ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-amber-700"
+                          title="Unbind Mac hardware lock"
+                          onClick={() => void unbindAuthKey(k.id)}
+                        >
+                          <Unlock className="h-3 w-3" />
+                        </Button>
+                      ) : null}
                       {eff === "active" || eff === "pending" ? (
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           className="h-7 text-red-600"
+                          title="Revoke auth key"
                           onClick={() => void revokeAuthKey(k.id)}
                         >
                           <Trash2 className="h-3 w-3" />

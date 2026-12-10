@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  authErrorStatus,
   authorizeByAuthKey,
   clientAddresses,
   clientIp,
@@ -15,8 +16,11 @@ import {
  * Body (JSON):
  * {
  *   "authKey": "<code from /activate or admin>",
- *   "category": "sat",           // optional; must match key if set
+ *   "category": "sat",           // optional; HiddenMac sends "sat"
  *   "hostname": "...",           // optional metadata
+ *   "os": "macos",               // optional metadata
+ *   "ipv4": "...",               // optional
+ *   "ipv6": "...",               // optional
  *   "ip": "...",                 // optional
  *   "approxLocation": "..."      // optional
  * }
@@ -30,10 +34,21 @@ export const Route = createFileRoute("/api/whitelist/activate")({
       OPTIONS: async () => json({ ok: true }),
       POST: async ({ request }) => {
         try {
-          const body = (await request.json()) as Record<string, unknown>;
+          let body: Record<string, unknown>;
+          try {
+            body = (await request.json()) as Record<string, unknown>;
+          } catch {
+            return jsonError("authKey required", 400);
+          }
 
           const authKey = String(
-            body.authKey ?? body.auth_key ?? body.authCode ?? body.auth_code ?? "",
+            body.authKey ??
+              body.auth_key ??
+              body.authCode ??
+              body.auth_code ??
+              body.sessionToken ??
+              body.session_token ??
+              "",
           ).trim();
           const hostname = String(
             body.hostname ?? body.hostName ?? body.host_name ?? "",
@@ -52,9 +67,8 @@ export const Route = createFileRoute("/api/whitelist/activate")({
           const ipv4 = String(body.ipv4 ?? body.ipV4 ?? "").trim() || null;
           const ipv6 = String(body.ipv6 ?? body.ipV6 ?? "").trim() || null;
           const category = String(body.category ?? "").trim() || null;
-          const productKey = String(
-            body.productKey ?? body.product_key ?? "",
-          ).trim() || null;
+          const productKey =
+            String(body.productKey ?? body.product_key ?? "").trim() || null;
 
           const fingerprint =
             request.headers.get("x-client-fingerprint")?.trim() || null;
@@ -109,17 +123,7 @@ export const Route = createFileRoute("/api/whitelist/activate")({
         } catch (err) {
           const message =
             err instanceof Error ? err.message : "Authorize failed";
-          const status =
-            message.includes("Too many")
-              ? 429
-              : message.includes("Invalid")
-                ? 401
-                : message.includes("bound") ||
-                    message.includes("revoked") ||
-                    message.includes("expired")
-                  ? 403
-                  : 400;
-          return jsonError(message, status);
+          return jsonError(message, authErrorStatus(message));
         }
       },
     },

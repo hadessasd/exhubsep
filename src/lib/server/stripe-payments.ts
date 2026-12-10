@@ -203,13 +203,170 @@ CREATE TABLE IF NOT EXISTS product_payment_links (
   return ready;
 }
 
-export function productKeyFromAmount(cents: number): string {
-  if (cents >= 88000 && cents <= 90000) return "premium";
-  if (cents >= 79000 && cents <= 81000) return "research";
-  if (cents >= 74000 && cents <= 76000) return "internship";
-  if (cents >= 44000 && cents <= 46000) return "pro";
-  if (cents >= 18000 && cents <= 20000) return "standard";
+export function productKeyFromAmount(
+  cents: number,
+  mode?: string | null,
+): string {
+  if (mode === "subscription" && cents >= 1500 && cents <= 2500) {
+    return "proctor-universal-proctor-bypass";
+  }
+  if (cents >= 1600 && cents <= 1999) return "proctor-universal-proctor-bypass";
+  if (cents >= 86000 && cents <= 94000) return "premium";
+  if (cents >= 78000 && cents <= 83000) return "research";
+  if (cents >= 72000 && cents <= 77500) return "internship";
+  if (cents >= 42000 && cents <= 48000) return "pro";
+  if (cents >= 17000 && cents <= 22000) return "standard";
   return "unknown";
+}
+
+export function inferProductKeyFromText(text: string | null | undefined): string | null {
+  const s = (text || "").trim().toLowerCase();
+  if (!s) return null;
+  if (/\bresearch\b/.test(s)) return "research";
+  if (/\binternship\b/.test(s)) return "internship";
+  if (/\bproctor|lockdown|honorlock|proctorio|examplify|respondus|safe exam\b/.test(s)) {
+    return "proctor-universal-proctor-bypass";
+  }
+  const tier = /\bpremium\b/.test(s)
+    ? "premium"
+    : /\bpro\b/.test(s)
+      ? "pro"
+      : /\bstandard\b/.test(s)
+        ? "standard"
+        : null;
+  if (/\bsat\b/.test(s)) return tier ? `sat-${tier}` : "sat-pro";
+  if (/\bact\b/.test(s)) return tier ? `act-${tier}` : "act-pro";
+  if (/\bgmat\b/.test(s)) return tier ? `gmat-${tier}` : "gmat-pro";
+  if (/\bgre\b/.test(s)) return tier ? `gre-${tier}` : "gre-pro";
+  if (/\bbundle\b/.test(s)) return "bundle";
+  if (tier) return tier;
+  return null;
+}
+
+export type StripeSessionLike = {
+  id: string;
+  payment_status?: string | null;
+  status?: string | null;
+  amount_total?: number | null;
+  amount_subtotal?: number | null;
+  currency?: string | null;
+  client_reference_id?: string | null;
+  payment_intent?: string | { id?: string; latest_charge?: string | { id?: string; receipt_url?: string | null } | null } | null;
+  customer_details?: { email?: string | null } | null;
+  customer_email?: string | null;
+  metadata?: Record<string, string> | null;
+  mode?: string | null;
+  subscription?: string | { id?: string } | null;
+  customer?: string | { id?: string } | null;
+  invoice?: string | { id?: string } | null;
+  line_items?: {
+    data?: Array<{
+      description?: string | null;
+      price?: {
+        nickname?: string | null;
+        metadata?: Record<string, string> | null;
+        product?:
+          | string
+          | {
+              name?: string | null;
+              metadata?: Record<string, string> | null;
+            }
+          | null;
+      } | null;
+    }>;
+  } | null;
+};
+
+export function isStripeSessionPaid(session: {
+  payment_status?: string | null;
+  status?: string | null;
+}): boolean {
+  if (
+    session.payment_status === "paid" ||
+    session.payment_status === "no_payment_required"
+  ) {
+    return true;
+  }
+  return session.status === "complete" && session.payment_status !== "unpaid";
+}
+
+export function resolveProductFromStripeSession(
+  session: StripeSessionLike,
+  fallbackKey?: string | null,
+): { productKey: string; productLabel: string | null; saleId: string | null } {
+  const refRaw = session.client_reference_id?.trim() || "";
+  const parsed = splitClientRef(refRaw);
+  const metaKey =
+    session.metadata?.product_key?.trim() ||
+    session.metadata?.productKey?.trim() ||
+    session.metadata?.product?.trim() ||
+    "";
+
+  let lineKey: string | null = null;
+  let lineLabel: string | null = null;
+  for (const item of session.line_items?.data ?? []) {
+    const priceMeta = item.price?.metadata;
+    const prod =
+      item.price?.product && typeof item.price.product === "object"
+        ? item.price.product
+        : null;
+    const prodMeta = prod?.metadata;
+    const explicit =
+      priceMeta?.product_key ||
+      priceMeta?.productKey ||
+      prodMeta?.product_key ||
+      prodMeta?.productKey;
+    if (explicit?.trim()) {
+      lineKey = explicit.trim().toLowerCase();
+      lineLabel = prod?.name || item.description || item.price?.nickname || null;
+      break;
+    }
+    const text = [prod?.name, item.description, item.price?.nickname]
+      .filter(Boolean)
+      .join(" ");
+    if (!lineLabel && text) lineLabel = text.slice(0, 120);
+    const inferred = inferProductKeyFromText(text);
+    if (inferred) {
+      lineKey = inferred;
+      break;
+    }
+  }
+
+  const amountForMatch =
+    (typeof session.amount_subtotal === "number" && session.amount_subtotal > 0
+      ? session.amount_subtotal
+      : session.amount_total) ?? 0;
+
+  let productKey =
+    parsed.productKey ||
+    metaKey ||
+    lineKey ||
+    productKeyFromAmount(amountForMatch, session.mode);
+
+  if (
+    isWeeklyProctorCheckout({
+      productKey,
+      amountCents: amountForMatch,
+      mode: session.mode,
+    })
+  ) {
+    productKey = "proctor-universal-proctor-bypass";
+  }
+
+  if ((!productKey || productKey === "unknown") && fallbackKey && fallbackKey !== "unknown") {
+    productKey = fallbackKey;
+  }
+
+  const productLabel =
+    session.metadata?.product_label?.trim() ||
+    lineLabel ||
+    (productKey === "proctor-universal-proctor-bypass" ? "Proctor weekly" : null);
+
+  return {
+    productKey: productKey || "unknown",
+    productLabel,
+    saleId: parsed.saleId,
+  };
 }
 
 export function classifyProductKey(key: string): {
@@ -563,79 +720,112 @@ export async function ensurePaymentFromStripeApi(
   const id = sessionId.trim();
   if (!id) return null;
 
+  // Always check persisted DB state first: covers simulated sessions (`cs_sim_*`)
+  // and webhook-recorded paid sessions even if Stripe API is unavailable or slow.
+  const existing = await getPaymentBySession(id);
+  if (id.startsWith("cs_sim_")) {
+    return existing?.status === "paid" ? existing : null;
+  }
+
   const cachedUntil = verifiedSessionCache.get(id) || 0;
-  if (cachedUntil > Date.now()) {
-    const cached = await getPaymentBySession(id);
-    if (cached?.status === "paid") return cached;
+  if (
+    existing?.status === "paid" &&
+    existing.productKey !== "unknown" &&
+    cachedUntil > Date.now()
+  ) {
+    return existing;
   }
 
   const secret = process.env.STRIPE_SECRET_KEY?.trim();
-  if (!secret) return null;
+  if (!secret) {
+    return existing?.status === "paid" ? existing : null;
+  }
 
   const Stripe = (await import("stripe")).default;
   const stripe = new Stripe(secret);
-  let session: {
-    id: string;
-    payment_status?: string | null;
-    status?: string | null;
-    amount_total?: number | null;
-    currency?: string | null;
-    client_reference_id?: string | null;
-    payment_intent?: string | { id: string } | null;
-    customer_details?: { email?: string | null } | null;
-    customer_email?: string | null;
-    metadata?: Record<string, string> | null;
-    mode?: string | null;
-    subscription?: string | { id?: string } | null;
-  };
+  let session: StripeSessionLike;
   try {
-    session = await stripe.checkout.sessions.retrieve(id);
+    session = (await stripe.checkout.sessions.retrieve(id, {
+      expand: ["line_items", "line_items.data.price.product", "payment_intent.latest_charge"],
+    })) as unknown as StripeSessionLike;
   } catch {
-    return null;
+    // Never discard an already-verified webhook payment on transient Stripe API failure
+    return existing?.status === "paid" ? existing : null;
   }
-  if (session.payment_status !== "paid" && session.status !== "complete") {
-    return null;
+  if (!isStripeSessionPaid(session)) {
+    return existing?.status === "paid" ? existing : null;
   }
 
-  const amount = session.amount_total ?? 0;
-  const rawRef =
-    (session.client_reference_id as string | null) ||
-    (session.metadata?.product_key as string | undefined) ||
-    productKeyFromAmount(amount);
-  const parsed = splitClientRef(rawRef);
-  const ref = parsed.productKey || rawRef;
+  const amount = session.amount_total ?? existing?.amountCents ?? 0;
+  const resolved = resolveProductFromStripeSession(session, existing?.productKey);
 
   const subscriptionId =
     typeof session.subscription === "string"
       ? session.subscription
-      : session.subscription?.id ?? null;
+      : session.subscription?.id ?? existing?.subscriptionId ?? null;
+
+  const piObj =
+    session.payment_intent && typeof session.payment_intent === "object"
+      ? session.payment_intent
+      : null;
+  const paymentIntent =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : piObj?.id ?? existing?.paymentIntent ?? null;
+  const latestCharge = piObj?.latest_charge;
+  const chargeId =
+    typeof latestCharge === "string"
+      ? latestCharge
+      : latestCharge?.id ?? null;
+  const receiptUrl =
+    latestCharge && typeof latestCharge === "object"
+      ? latestCharge.receipt_url ?? null
+      : null;
+  const customerId =
+    typeof session.customer === "string"
+      ? session.customer
+      : session.customer?.id ?? null;
+  const invoiceId =
+    typeof session.invoice === "string"
+      ? session.invoice
+      : session.invoice?.id ?? null;
 
   const payment = await upsertPaidSession({
     sessionId: session.id,
-    paymentIntent:
-      typeof session.payment_intent === "string"
-        ? session.payment_intent
-        : session.payment_intent?.id ?? null,
+    paymentIntent,
+    chargeId,
+    invoiceId,
+    customerId,
+    receiptUrl,
     amountCents: amount,
     currency: session.currency ?? "usd",
-    productKey: ref || undefined,
-    productLabel: session.metadata?.product_label ?? null,
+    productKey: resolved.productKey,
+    productLabel: resolved.productLabel ?? existing?.productLabel ?? null,
     customerEmail:
-      session.customer_details?.email || session.customer_email || null,
+      session.customer_details?.email ||
+      session.customer_email ||
+      existing?.customerEmail ||
+      null,
     subscriptionId,
     meta: {
       mode: session.mode,
       subscriptionId,
+      chargeId,
+      invoiceId,
+      customerId,
       metadata: session.metadata,
     },
   });
   verifiedSessionCache.set(session.id, Date.now() + 2 * 60 * 1000);
-  if (parsed.saleId) {
+  if (resolved.saleId) {
     await attachSalePayment({
-      saleId: parsed.saleId,
+      saleId: resolved.saleId,
       sessionId: session.id,
       paymentIntent: payment.paymentIntent,
+      chargeId,
+      stripeInvoiceId: invoiceId,
       subscriptionId,
+      customerId,
       customerEmail: payment.customerEmail,
       amountCents: amount,
     });

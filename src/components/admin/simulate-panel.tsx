@@ -7,11 +7,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
+  CheckCircle2,
+  Copy,
   ExternalLink,
   FlaskConical,
-  Copy,
-  ShieldCheck,
+  KeyRound,
   Loader2,
+  Play,
+  ShieldCheck,
+  XCircle,
 } from "lucide-react";
 import { cn, formatUsd } from "@/lib/utils";
 import { BuyerPreviewCard } from "@/components/admin/buyer-preview-modal";
@@ -21,33 +25,49 @@ type Preset = {
   amountCents: number;
   productKey: string;
   label: string;
+  kind?: "software" | "bare_tier" | "proctor_weekly" | "progress";
+  billingMode?: "one_time" | "recurring";
+};
+
+type DeliveryAsset = {
+  label: string;
+  fileUrl: string | null;
+  message: string | null;
+  steps: string | null;
+  fileName?: string | null;
+  os?: string | null;
 };
 
 type SimResult = {
   ok: boolean;
   simulated?: boolean;
+  action?: string;
+  invoiceNumber?: string | null;
   payment?: {
     sessionId: string;
     productKey: string;
     amountCents: number;
     email: string | null;
+    subscriptionId?: string | null;
   };
   activateUrl?: string;
   progressUrl?: string;
+  authCode?: string | null;
   machine?: {
     id: string;
     keyName: string;
     status: string;
     os: string;
     productKey: string;
+    expiresAt?: string | null;
+    billingMode?: string;
     source?: string;
   };
-  delivery?: Array<{
-    label: string;
-    fileUrl: string | null;
-    message: string | null;
-    steps: string | null;
-  }>;
+  delivery?: DeliveryAsset[];
+  deliveryByOs?: {
+    macos: DeliveryAsset[];
+    windows: DeliveryAsset[];
+  };
   project?: {
     id: string;
     token: string;
@@ -59,31 +79,46 @@ type SimResult = {
   error?: string;
 };
 
-const EXAM_PRODUCTS = new Set(["standard", "pro", "premium", "proctor"]);
-const PROGRESS_PRODUCTS = new Set(["research", "internship"]);
+type VerifyProbe = {
+  status: number;
+  ok: boolean;
+  payload: Record<string, unknown>;
+};
+
+const FALLBACK_PRESETS: Preset[] = [
+  { id: "sat-pro", label: "SAT Pro", amountCents: 45000, productKey: "sat-pro", kind: "software", billingMode: "one_time" },
+  { id: "sat-premium", label: "SAT Premium", amountCents: 89000, productKey: "sat-premium", kind: "software", billingMode: "one_time" },
+  { id: "act-pro", label: "ACT Pro", amountCents: 45000, productKey: "act-pro", kind: "software", billingMode: "one_time" },
+  { id: "proctor-weekly", label: "Universal Proctor Weekly", amountCents: 1799, productKey: "proctor-universal-proctor-bypass", kind: "proctor_weekly", billingMode: "recurring" },
+  { id: "research", label: "Research paper", amountCents: 80000, productKey: "research", kind: "progress", billingMode: "one_time" },
+  { id: "internship", label: "Internship placement", amountCents: 75000, productKey: "internship", kind: "progress", billingMode: "one_time" },
+];
 
 export function SimulatePanel() {
-  const [presets, setPresets] = useState<Preset[]>([]);
-  const [product, setProduct] = useState("standard");
+  const [presets, setPresets] = useState<Preset[]>(FALLBACK_PRESETS);
+  const [product, setProduct] = useState("sat-pro");
   const [email, setEmail] = useState("sim-buyer@examhub.local");
   const [action, setAction] = useState<"payment_only" | "whitelist" | "progress">(
-    "payment_only",
+    "whitelist",
   );
   const [os, setOs] = useState<"macos" | "windows">("macos");
-  const [exam, setExam] = useState<"sat" | "act">("sat");
-  const [serial, setSerial] = useState("");
+  const [exam, setExam] = useState<"sat" | "act" | "gre" | "gmat">("sat");
   const [contactMethod, setContactMethod] = useState("discord");
   const [contactValue, setContactValue] = useState("@sim_buyer");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SimResult | null>(null);
+  const [probing, setProbing] = useState(false);
+  const [probe, setProbe] = useState<VerifyProbe | null>(null);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/simulate", { credentials: "include" });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed");
-      setPresets(data.presets || []);
+      if (Array.isArray(data.presets) && data.presets.length) {
+        setPresets(data.presets);
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not load presets");
     }
@@ -93,19 +128,26 @@ export function SimulatePanel() {
     void load();
   }, [load]);
 
+  const activePreset =
+    presets.find((p) => p.id === product) || presets[0] || FALLBACK_PRESETS[0]!;
+  const isProgress = activePreset.kind === "progress" || product === "research" || product === "internship";
+  const isBareTier = activePreset.kind === "bare_tier" || ["standard", "pro", "premium"].includes(product);
+  const isSoftware = !isProgress;
+
   useEffect(() => {
-    if (PROGRESS_PRODUCTS.has(product) && action === "whitelist") {
+    if (isProgress && action === "whitelist") {
       setAction("progress");
     }
-    if (EXAM_PRODUCTS.has(product) && action === "progress") {
-      setAction("payment_only");
+    if (isSoftware && action === "progress") {
+      setAction("whitelist");
     }
-  }, [product, action]);
+  }, [isProgress, isSoftware, action]);
 
   async function run(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setResult(null);
+    setProbe(null);
     try {
       const res = await fetch("/api/admin/simulate", {
         method: "POST",
@@ -116,8 +158,7 @@ export function SimulatePanel() {
           email,
           action,
           os,
-          serial: serial.trim() || undefined,
-          exam,
+          exam: isBareTier ? exam : undefined,
           contactMethod,
           contactValue,
           notes,
@@ -128,15 +169,44 @@ export function SimulatePanel() {
       setResult(data);
       toast.success(
         action === "whitelist"
-          ? "Simulated pay + whitelist (active)"
+          ? "Simulated payment + active auth code issued"
           : action === "progress"
-            ? "Simulated pay + progress link"
-            : "Fake payment created — open Activate",
+            ? "Simulated payment + progress link created"
+            : "Simulated paid session ready — open Activate",
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function testAuthKey(authKey: string, category: string) {
+    setProbing(true);
+    setProbe(null);
+    try {
+      const res = await fetch("/api/whitelist/activate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          authKey,
+          category: category || "sat",
+          hostname: "Admin-Simulator-Mac.local",
+          os: "macos",
+          approxLocation: "Admin Simulator",
+        }),
+      });
+      const payload = (await res.json()) as Record<string, unknown>;
+      setProbe({ status: res.status, ok: res.ok && payload.authorized === true, payload });
+      if (res.ok && payload.authorized === true) {
+        toast.success("Live verify passed (HTTP 200 · authorized: true)");
+      } else {
+        toast.error(String(payload.error || `HTTP ${res.status}`));
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Verify probe failed");
+    } finally {
+      setProbing(false);
     }
   }
 
@@ -149,9 +219,6 @@ export function SimulatePanel() {
     }
   }
 
-  const isExam = EXAM_PRODUCTS.has(product);
-  const isProgress = PROGRESS_PRODUCTS.has(product);
-
   return (
     <div className="space-y-6">
       <BuyerPreviewCard />
@@ -159,28 +226,29 @@ export function SimulatePanel() {
       <div>
         <h2 className="flex items-center gap-2 font-display text-xl font-bold text-fg">
           <FlaskConical className="h-5 w-5 text-primary" />
-          Payment & whitelist simulation
+          Payment &amp; whitelist simulator
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-          No Stripe, no real charge. Creates a fake paid session the same way a
-          webhook would, then either opens Activate like a buyer, or instantly
-          issues an auth code / creates a progress link.
+          Test the entire Stripe → Invoice → Activate → HiddenMac auth-key flow
+          end-to-end with zero real charges. Simulated sessions verify cleanly on{" "}
+          <code className="font-mono text-xs">/activate</code> and appear in
+          Admin → Payments &amp; Machines.
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         {[
           {
-            title: "1 · Fake payment only",
-            body: "Get an Activate link — software auto-issues auth code; services need contact.",
+            title: "1 · Pay + issue auth code",
+            body: "Creates paid session, invoice record, and active 48-hex auth code ready to test live.",
           },
           {
-            title: "2 · Pay + whitelist",
-            body: "One click: paid → active auth code on Machines (source: stripe).",
+            title: "2 · Payment only → Activate",
+            body: "Simulates landing on /activate straight from Stripe checkout (tests auto-issue & exam picker).",
           },
           {
             title: "3 · Pay + progress",
-            body: "Research/internship: contact → Progress tab + buyer link.",
+            body: "Research / internship simulation: generates private buyer progress portal immediately.",
           },
         ].map((c) => (
           <Card key={c.title}>
@@ -200,34 +268,30 @@ export function SimulatePanel() {
         </CardHeader>
         <CardContent>
           <form onSubmit={run} className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Product</Label>
-              <div className="flex flex-wrap gap-2">
-                {(presets.length
-                  ? presets
-                  : [
-                      {
-                        id: "standard",
-                        label: "Standard $190",
-                        amountCents: 19000,
-                        productKey: "standard",
-                      },
-                    ]
-                ).map((p) => (
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Product preset</Label>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {presets.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => setProduct(p.id)}
                     className={cn(
-                      "rounded-xl border px-3 py-2 text-left text-xs font-semibold transition",
+                      "rounded-xl border px-3 py-2.5 text-left text-xs transition",
                       product === p.id
-                        ? "border-primary bg-primary-soft text-primary"
+                        ? "border-primary bg-primary-soft text-primary shadow-sm"
                         : "border-border bg-surface text-fg-muted hover:border-primary/40",
                     )}
                   >
-                    <span className="block font-bold">{p.label}</span>
-                    <span className="font-mono text-[10px] opacity-70">
-                      {p.productKey} · {formatUsd(p.amountCents / 100)}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-fg">{p.label}</span>
+                      <span className="font-semibold">
+                        {formatUsd(p.amountCents / 100)}
+                        {p.billingMode === "recurring" ? "/wk" : ""}
+                      </span>
+                    </div>
+                    <span className="mt-0.5 block truncate font-mono text-[10px] opacity-70">
+                      {p.productKey}
                     </span>
                   </button>
                 ))}
@@ -245,43 +309,43 @@ export function SimulatePanel() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>What to simulate</Label>
+              <Label>Simulation mode</Label>
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAction("payment_only")}
-                  className={cn(
-                    "rounded-lg border px-3 py-2 text-xs font-bold",
-                    action === "payment_only"
-                      ? "border-primary bg-primary text-primary-fg"
-                      : "border-border",
-                  )}
-                >
-                  Payment only → Activate
-                </button>
-                {isExam ? (
+                {isSoftware ? (
                   <button
                     type="button"
                     onClick={() => setAction("whitelist")}
                     className={cn(
-                      "rounded-lg border px-3 py-2 text-xs font-bold",
+                      "rounded-xl border px-3 py-2 text-xs font-bold transition",
                       action === "whitelist"
                         ? "border-primary bg-primary text-primary-fg"
-                        : "border-border",
+                        : "border-border bg-surface text-fg-muted hover:border-primary/40",
                     )}
                   >
                     Pay + issue auth code
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => setAction("payment_only")}
+                  className={cn(
+                    "rounded-xl border px-3 py-2 text-xs font-bold transition",
+                    action === "payment_only"
+                      ? "border-primary bg-primary text-primary-fg"
+                      : "border-border bg-surface text-fg-muted hover:border-primary/40",
+                  )}
+                >
+                  Payment only → Activate
+                </button>
                 {isProgress ? (
                   <button
                     type="button"
                     onClick={() => setAction("progress")}
                     className={cn(
-                      "rounded-lg border px-3 py-2 text-xs font-bold",
+                      "rounded-xl border px-3 py-2 text-xs font-bold transition",
                       action === "progress"
                         ? "border-primary bg-primary text-primary-fg"
-                        : "border-border",
+                        : "border-border bg-surface text-fg-muted hover:border-primary/40",
                     )}
                   >
                     Pay + progress link
@@ -292,20 +356,20 @@ export function SimulatePanel() {
 
             {action === "whitelist" ? (
               <>
-                {product !== "proctor" ? (
+                {isBareTier ? (
                   <div className="space-y-1.5">
-                    <Label>Exam</Label>
-                    <div className="flex gap-2">
-                      {(["sat", "act"] as const).map((x) => (
+                    <Label>Exam family (for bare tier)</Label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {(["sat", "act", "gre", "gmat"] as const).map((x) => (
                         <button
                           key={x}
                           type="button"
                           onClick={() => setExam(x)}
                           className={cn(
-                            "flex-1 rounded-xl border py-2 text-sm font-bold uppercase",
+                            "rounded-xl border py-2 text-xs font-bold uppercase",
                             exam === x
                               ? "border-primary bg-primary-soft text-primary"
-                              : "border-border",
+                              : "border-border bg-surface text-fg-muted",
                           )}
                         >
                           {x}
@@ -315,7 +379,7 @@ export function SimulatePanel() {
                   </div>
                 ) : null}
                 <div className="space-y-1.5">
-                  <Label>OS</Label>
+                  <Label>Preferred buyer OS</Label>
                   <div className="flex gap-2">
                     {(["macos", "windows"] as const).map((x) => (
                       <button
@@ -326,28 +390,13 @@ export function SimulatePanel() {
                           "flex-1 rounded-xl border py-2 text-sm font-bold capitalize",
                           os === x
                             ? "border-primary bg-primary-soft text-primary"
-                            : "border-border",
+                            : "border-border bg-surface text-fg-muted",
                         )}
                       >
                         {x}
                       </button>
                     ))}
                   </div>
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="sim-serial">Serial (legacy optional — ignored for auth codes)</Label>
-                  <Input
-                    id="sim-serial"
-                    required
-                    value={serial}
-                    onChange={(e) => setSerial(e.target.value)}
-                    placeholder="e.g. C02TESTMAC999"
-                    className="font-mono text-sm"
-                  />
-                  <p className="text-[11px] text-muted">
-                    Not required. Software auth uses the issued auth code only.
-                    Status = active (same as Stripe auto-verify).
-                  </p>
                 </div>
               </>
             ) : null}
@@ -392,7 +441,7 @@ export function SimulatePanel() {
                 {busy ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Running…
+                    Running simulation…
                   </>
                 ) : (
                   <>
@@ -407,62 +456,139 @@ export function SimulatePanel() {
       </Card>
 
       {result?.ok ? (
-        <Card className="border-green-200 bg-green-50/40">
+        <Card className="border-emerald-200 bg-emerald-50/40">
           <CardHeader>
-            <CardTitle className="flex flex-wrap items-center gap-2 text-base text-green-900">
-              Simulation OK
-              <Badge className="bg-green-100 text-green-800 border-green-200">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base text-emerald-950">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              Simulation complete
+              <Badge className="border-emerald-200 bg-emerald-100 text-emerald-800">
                 no real charge
               </Badge>
+              {result.invoiceNumber ? (
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  {result.invoiceNumber}
+                </Badge>
+              ) : null}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-green-950">
+          <CardContent className="space-y-3 text-sm text-emerald-950">
             {result.payment ? (
-              <div className="rounded-xl border border-green-200 bg-white/80 p-3 font-mono text-xs">
-                <div>
+              <div className="rounded-xl border border-emerald-200 bg-white/90 p-3 font-mono text-xs">
+                <div className="break-all">
                   session: <strong>{result.payment.sessionId}</strong>
                 </div>
-                <div>
+                <div className="mt-1 text-fg-muted">
                   product: {result.payment.productKey} ·{" "}
                   {formatUsd(result.payment.amountCents / 100)} ·{" "}
                   {result.payment.email}
+                  {result.payment.subscriptionId
+                    ? ` · sub: ${result.payment.subscriptionId}`
+                    : ""}
                 </div>
               </div>
             ) : null}
 
-            {result.machine ? (
-              <div className="rounded-xl border border-green-200 bg-white/80 p-3">
-                <p className="font-bold">
-                  Whitelisted · {result.machine.status}
-                </p>
-                <p className="text-xs">
-                  {result.machine.keyName} · {result.machine.os} ·{" "}
-                  {result.machine.productKey}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  Check Admin → Machines — source should be stripe.
-                </p>
+            {result.authCode ? (
+              <div className="space-y-2.5 rounded-xl border border-emerald-300 bg-white p-3.5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-800">
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Active 48-hex Auth Code
+                  </p>
+                  {result.machine ? (
+                    <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">
+                      {result.machine.productKey.toUpperCase()} · {result.machine.status}
+                      {result.machine.billingMode === "recurring" ? " · recurring" : ""}
+                    </Badge>
+                  ) : null}
+                </div>
+                <code className="block break-all rounded-lg bg-bg-soft px-3 py-2 font-mono text-xs text-fg">
+                  {result.authCode}
+                </code>
+                {result.machine?.expiresAt ? (
+                  <p className="text-[11px] text-fg-muted">
+                    Expires: {new Date(result.machine.expiresAt).toLocaleString()}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-fg-muted">
+                    One-time license · active until revoked in Admin → Machines
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void copy(result.authCode!)}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy auth code
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={probing}
+                    onClick={() =>
+                      void testAuthKey(
+                        result.authCode!,
+                        result.machine?.productKey || "sat",
+                      )
+                    }
+                  >
+                    {probing ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5" />
+                    )}
+                    Test Verify Key Live
+                  </Button>
+                </div>
+
+                {probe ? (
+                  <div
+                    className={cn(
+                      "mt-2 rounded-xl border p-3 font-mono text-[11px]",
+                      probe.ok
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                        : "border-red-200 bg-red-50 text-red-900",
+                    )}
+                  >
+                    <div className="mb-1 flex items-center gap-1.5 font-sans text-xs font-bold">
+                      {probe.ok ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 text-red-600" />
+                      )}
+                      POST /api/whitelist/activate → HTTP {probe.status}
+                    </div>
+                    <pre className="overflow-x-auto whitespace-pre-wrap">
+                      {JSON.stringify(probe.payload, null, 2)}
+                    </pre>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
             {result.delivery?.length ? (
-              <div className="space-y-1 rounded-xl border border-green-200 bg-white/80 p-3">
+              <div className="space-y-1.5 rounded-xl border border-emerald-200 bg-white/90 p-3">
                 <p className="text-xs font-bold uppercase text-muted">
                   Delivery attached
                 </p>
                 {result.delivery.map((d, i) => (
-                  <div key={i}>
-                    <p className="font-semibold">{d.label}</p>
+                  <div key={i} className="text-xs">
+                    <p className="font-semibold text-fg">{d.label}</p>
                     {d.fileUrl ? (
                       <a
                         href={d.fileUrl}
-                        className="text-xs text-primary hover:underline"
+                        className="break-all text-primary hover:underline"
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {d.fileUrl}
+                        {d.fileName || d.fileUrl}
                       </a>
-                    ) : null}
+                    ) : (
+                      <span className="text-muted">No file uploaded yet</span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -476,7 +602,7 @@ export function SimulatePanel() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-fg"
                 >
-                  Open progress
+                  Open progress portal
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
                 <Button
@@ -486,7 +612,7 @@ export function SimulatePanel() {
                   onClick={() => void copy(result.progressUrl!)}
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  Copy
+                  Copy URL
                 </Button>
               </div>
             ) : null}

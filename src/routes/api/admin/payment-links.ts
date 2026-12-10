@@ -10,7 +10,12 @@ import {
   saveCatalogPackage,
   saveCatalogSection,
 } from "@/lib/server/catalog-sections";
-import { listStripePurchases } from "@/lib/server/stripe-payments";
+import {
+  classifyProductKey,
+  listStripePurchases,
+  publicSiteOrigin,
+  upsertPaidSession,
+} from "@/lib/server/stripe-payments";
 import {
   getSale,
   listSales,
@@ -21,9 +26,11 @@ import {
 } from "@/lib/server/sale-records";
 import {
   clientIp,
+  issuePurchaseAuthKey,
   json,
   jsonError,
   requireAdminFromRequest,
+  whitelistCategoryFromProductKey,
 } from "@/lib/server/whitelist";
 
 export const Route = createFileRoute("/api/admin/payment-links")({
@@ -138,30 +145,81 @@ export const Route = createFileRoute("/api/admin/payment-links")({
               email?: string;
               deliver?: boolean;
             };
+            const pk = (sim.productKey || "sat-pro").trim().toLowerCase();
+            const pname = (sim.productName || pk || "Test package").trim();
+            const cents = Math.max(0, Math.round(Number(sim.amountCents) || 0));
+            const customerEmail = sim.email?.trim() || "sim-buyer@examhub.local";
+
             const sale = await recordAcceptance({
-              productKey: sim.productKey || "sat-pro",
-              productName: sim.productName || sim.productKey || "Test package",
-              amountCents: sim.amountCents || 0,
+              productKey: pk,
+              productName: pname,
+              amountCents: cents,
               ip: await clientIp(request),
               userAgent: "admin-payment-simulator",
               simulated: true,
             });
             const sessionId = `cs_sim_${sale.id.slice(5, 17)}`;
+            const paymentIntent = `pi_sim_${sale.id.slice(5, 17)}`;
+
+            await upsertPaidSession({
+              sessionId,
+              paymentIntent,
+              amountCents: cents,
+              currency: "usd",
+              productKey: pk,
+              productLabel: `[SIM] ${pname}`,
+              customerEmail,
+              meta: { simulated: true, saleId: sale.id },
+            });
+
             await attachSalePayment({
               saleId: sale.id,
               sessionId,
-              paymentIntent: `pi_sim_${sale.id.slice(5, 17)}`,
-              customerEmail: sim.email || null,
-              amountCents: sim.amountCents || sale.amountCents,
+              paymentIntent,
+              customerEmail,
+              amountCents: cents,
             });
+
+            let authCode: string | null = null;
+            const cls = classifyProductKey(pk);
+            if (sim.deliver !== false && cls.flow !== "progress") {
+              try {
+                const category = whitelistCategoryFromProductKey(pk);
+                const issued = await issuePurchaseAuthKey({
+                  productKey: category,
+                  stripeSessionId: sessionId,
+                  keyName: `[SIM] ${pname} · auth code`,
+                  note: `Simulated payment from Payments tab (${sale.invoiceNumber})`,
+                  billingMode: pk.includes("proctor") ? "recurring" : "one_time",
+                  expiresAt: pk.includes("proctor")
+                    ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+                    : null,
+                });
+                authCode = issued.authCode;
+              } catch {
+                /* best-effort */
+              }
+            }
+
             if (sim.deliver !== false) {
               await markSaleDelivered({
                 saleId: sale.id,
-                summary:
-                  "Simulated delivery. Auth code issued and download made available in the test record. Not a live Stripe charge.",
+                sessionId,
+                summary: authCode
+                  ? "Simulated delivery. Active auth code issued and /activate link ready. Not a live Stripe charge."
+                  : "Simulated delivery recorded. Not a live Stripe charge.",
               });
             }
-            return json({ ok: true, saleId: sale.id, sessionId, simulated: true });
+            const activateUrl = `${publicSiteOrigin(request)}/activate?session_id=${encodeURIComponent(sessionId)}`;
+            return json({
+              ok: true,
+              saleId: sale.id,
+              invoiceNumber: sale.invoiceNumber,
+              sessionId,
+              authCode,
+              activateUrl,
+              simulated: true,
+            });
           }
 
           if (body.action === "save-section") {

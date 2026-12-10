@@ -207,7 +207,14 @@ function ActivatePage() {
   const [data, setData] = useState<SessionPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [os, setOs] = useState<"macos" | "windows" | null>(null);
+  const [os, setOs] = useState<"macos" | "windows" | null>(() => {
+    if (typeof navigator === "undefined") return null;
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes("mac")) return "macos";
+    if (ua.includes("win")) return "windows";
+    return null;
+  });
+  const [retrying, setRetrying] = useState(false);
   const [exam, setExam] = useState<"sat" | "act" | "gmat" | "gre">("sat");
   const [done, setDone] = useState<{
     machine?: {
@@ -228,19 +235,29 @@ function ActivatePage() {
   const [contactValue, setContactValue] = useState("");
   const [notes, setNotes] = useState("");
 
-  const load = useCallback(async (sid: string) => {
+  const load = useCallback(async (sid: string, attempt = 0) => {
     if (!sid.trim()) return;
     setLoading(true);
     setError(null);
+    setRetrying(attempt > 0);
     try {
       const res = await fetch(
         `/api/activate/session?session_id=${encodeURIComponent(sid.trim())}`,
         { credentials: "include" },
       );
       const json = await res.json();
+      if (res.status === 402 && attempt < 3 && !sid.trim().startsWith("cs_sim_")) {
+        // Stripe webhook / checkout confirmation can lag by 1-3s right after redirect
+        setRetrying(true);
+        window.setTimeout(() => {
+          void load(sid, attempt + 1);
+        }, 2200);
+        return;
+      }
       if (!res.ok) throw new Error(json?.error || "Could not verify payment");
       const payload = json as SessionPayload;
       setData(payload);
+      setRetrying(false);
 
       if (payload.existingProject?.progressUrl) {
         setDone({ progressUrl: payload.existingProject.progressUrl });
@@ -275,11 +292,12 @@ function ActivatePage() {
       } else {
         setDone(null);
       }
+      setLoading(false);
     } catch (e) {
       setData(null);
       setDone(null);
+      setRetrying(false);
       setError(e instanceof Error ? e.message : "Failed");
-    } finally {
       setLoading(false);
     }
   }, []);
@@ -420,7 +438,9 @@ function ActivatePage() {
         {loading ? (
           <div className="mt-10 flex items-center justify-center gap-2 text-sm text-fg-muted">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Verifying payment with Stripe…
+            {retrying
+              ? "Waiting for Stripe payment confirmation…"
+              : "Verifying payment with Stripe…"}
           </div>
         ) : null}
 

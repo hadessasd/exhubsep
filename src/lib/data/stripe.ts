@@ -44,19 +44,43 @@ export function stripePaymentLinkForTier(
   return url?.trim() ? url.trim() : undefined;
 }
 
+/**
+ * Encode productKey + optional saleId into a Stripe-valid client_reference_id.
+ * Stripe Payment Links allow only alphanumeric characters, hyphens, and underscores (max 200 chars).
+ */
+export function encodeStripeClientRef(
+  productKey: string,
+  saleId?: string | null,
+): string {
+  const cleanProduct = productKey
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "-")
+    .slice(0, 120);
+  const cleanSale = (saleId || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "");
+  if (cleanProduct && cleanSale) {
+    return `${cleanProduct}__${cleanSale}`.slice(0, 200);
+  }
+  return cleanProduct.slice(0, 200);
+}
+
 /** Append client_reference_id so webhook / activate can map the purchase. */
 export function withStripeClientReference(
   paymentLinkUrl: string,
   productKey: string,
+  saleId?: string | null,
 ): string {
   const base = paymentLinkUrl.trim();
   if (!base) return "";
+  const ref = encodeStripeClientRef(productKey, saleId);
+  if (!ref) return base;
   try {
     const u = new URL(base);
-    u.searchParams.set("client_reference_id", productKey);
+    u.searchParams.set("client_reference_id", ref);
     return u.toString();
   } catch {
     const sep = base.includes("?") ? "&" : "?";
-    return `${base}${sep}client_reference_id=${encodeURIComponent(productKey)}`;
+    return `${base}${sep}client_reference_id=${encodeURIComponent(ref)}`;
   }
 }

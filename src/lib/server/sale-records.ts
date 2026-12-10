@@ -50,6 +50,13 @@ export function splitClientRef(ref: string | null | undefined): {
   saleId: string | null;
 } {
   const raw = (ref || "").trim();
+  if (!raw) return { productKey: "", saleId: null };
+  // Preferred Stripe-safe delimiter (`productKey__sale_...`)
+  const dbl = raw.lastIndexOf("__sale_");
+  if (dbl > 0) {
+    return { productKey: raw.slice(0, dbl), saleId: raw.slice(dbl + 2) };
+  }
+  // Legacy delimiter (`productKey~sale_...`)
   const i = raw.lastIndexOf("~");
   if (i > 0 && raw.slice(i + 1).startsWith("sale_")) {
     return { productKey: raw.slice(0, i), saleId: raw.slice(i + 1) };

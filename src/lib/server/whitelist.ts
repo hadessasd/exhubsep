@@ -103,15 +103,21 @@ CREATE TABLE IF NOT EXISTS machine_whitelist (
   session_token TEXT,
   last_seen_at TIMESTAMPTZ,
   last_ip TEXT,
+  ipv4 TEXT,
+  ipv6 TEXT,
   city TEXT,
   country TEXT,
   os TEXT,
   is_admin TEXT,
-  product_key TEXT,
+  product_key TEXT DEFAULT 'general',
   source TEXT DEFAULT 'manual',
   stripe_session_id TEXT,
+  stripe_subscription_id TEXT,
+  billing_mode TEXT,
   raw_serial_note TEXT,
   approx_location TEXT,
+  client_fingerprint TEXT,
+  client_nonce TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`);
@@ -1276,7 +1282,7 @@ function effectiveAuthKeyStatus(m: MachineRow): string {
   return m.status || "unknown";
 }
 
-/** List software auth keys (admin + stripe) for admin UI. */
+/** List software auth keys (admin + stripe) for admin UI, including custom sections and general keys. */
 export async function listAuthKeys(
   category?: string | null,
 ): Promise<AuthKeyListRow[]> {
@@ -1295,9 +1301,8 @@ export async function listAuthKeys(
               session_token IS NOT NULL
               OR source IN ('admin', 'stripe')
             )
-            AND product_key IN ('sat','act','gre','gmat','proctor','general')
           ORDER BY created_at DESC
-          LIMIT 300
+          LIMIT 400
         `
       : await sql`
           SELECT * FROM machine_whitelist
@@ -1305,12 +1310,9 @@ export async function listAuthKeys(
               session_token IS NOT NULL
               OR source IN ('admin', 'stripe')
             )
-            AND (
-              product_key IN ('sat','act','gre','gmat','proctor')
-              OR (source = 'admin' AND product_key IN ('sat','act','gre','gmat','proctor'))
-            )
+            AND COALESCE(product_key, 'general') NOT IN ('research', 'internship')
           ORDER BY created_at DESC
-          LIMIT 300
+          LIMIT 400
         `
   ) as Array<Record<string, unknown>>;
 
@@ -1371,6 +1373,43 @@ export async function revokeManualAuthKey(id: string): Promise<void> {
   `;
 }
 
+/** Clear Mac hardware fingerprint binding so a paying buyer can move the key to another Mac. */
+export async function unbindAuthKeyFingerprint(id: string): Promise<MachineRow> {
+  await ensureMachineTable();
+  const sql = await getSql();
+  const existing = await getMachineById(id);
+  if (!existing) throw new Error("Key not found");
+  await sql`
+    UPDATE machine_whitelist SET
+      client_fingerprint = NULL,
+      client_nonce = NULL,
+      note = COALESCE(note, '') || E'\n[Mac lock reset by admin]',
+      updated_at = now()
+    WHERE id = ${id}
+  `;
+  const updated = await getMachineById(id);
+  if (!updated) throw new Error("Update failed");
+  return updated;
+}
+
+/** Map authorizeByAuthKey error messages to exact HTTP status codes. */
+export function authErrorStatus(message: string): number {
+  const lower = message.toLowerCase();
+  if (lower.includes("too many")) return 429;
+  if (lower.includes("invalid auth key")) return 401;
+  if (
+    lower.includes("bound") ||
+    lower.includes("revoked") ||
+    lower.includes("expired") ||
+    lower.includes("waiting for admin") ||
+    lower.includes("category") ||
+    lower.includes("status:")
+  ) {
+    return 403;
+  }
+  return 400;
+}
+
 
 /** Mask auth keys for admin/console logs (never log full token). */
 export function maskAuthKey(key: string | null | undefined): string {
@@ -1425,8 +1464,8 @@ export async function findMachineByAuthKey(
   authKey: string,
 ): Promise<MachineRow | null> {
   await ensureMachineTable();
-  const token = authKey.replace(/\s+/g, "").toLowerCase();
-  if (!/^[0-9a-f]{48}$/.test(token)) return null;
+  const token = authKey.replace(/[\s-]+/g, "").toLowerCase();
+  if (!/^[0-9a-f]{32,128}$/.test(token)) return null;
   const sql = await getSql();
   const rows = (await sql`
     SELECT * FROM machine_whitelist
@@ -1483,8 +1522,11 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
   keyName: string;
   expiresAt: string | null;
 }> {
-  const authKey = input.authKey?.replace(/\s+/g, "").toLowerCase() || "";
-  if (!/^[0-9a-f]{48}$/.test(authKey)) throw new Error("Invalid auth key");
+  const authKey = input.authKey?.replace(/[\s-]+/g, "").toLowerCase() || "";
+  if (!/^[0-9a-f]{32,128}$/.test(authKey)) {
+    recordRedeemFailure(input.requestIp || undefined, authKey || "malformed");
+    throw new Error("Invalid auth key");
+  }
 
   assertRedeemNotRateLimited(input.requestIp || undefined, authKey);
 
@@ -1709,6 +1751,7 @@ export async function handleDaemonAuthRequest(
   const authKey = authKeyFromUrl(url);
   if (authKey) {
     try {
+      const seen = await clientAddresses(request);
       return await respondToAuthKey(authKey, {
         authKey,
         category: url.searchParams.get("category") || undefined,
@@ -1718,10 +1761,16 @@ export async function handleDaemonAuthRequest(
           undefined,
         hostname: url.searchParams.get("hostname") || undefined,
         os: url.searchParams.get("os") || undefined,
+        ipv4: url.searchParams.get("ipv4") || seen.ipv4,
+        ipv6: url.searchParams.get("ipv6") || seen.ipv6,
         requestIp: await clientIp(request),
+        clientFingerprint:
+          request.headers.get("x-client-fingerprint")?.trim() || null,
+        clientNonce: request.headers.get("x-client-nonce")?.trim() || null,
       });
     } catch (err) {
-      return jsonError(err, 403);
+      const message = err instanceof Error ? err.message : "Authorize failed";
+      return jsonError(message, authErrorStatus(message));
     }
   }
   const machineId =
@@ -1734,11 +1783,17 @@ export async function handleDaemonAuthRequest(
   try {
     const byKey = await findMachineByAuthKey(machineId);
     if (byKey?.sessionToken) {
+      const seen = await clientAddresses(request);
       return await respondToAuthKey(byKey.sessionToken, {
         authKey: byKey.sessionToken,
         hostname: url.searchParams.get("hostname") || undefined,
         os: url.searchParams.get("os") || undefined,
+        ipv4: url.searchParams.get("ipv4") || seen.ipv4,
+        ipv6: url.searchParams.get("ipv6") || seen.ipv6,
         requestIp: await clientIp(request),
+        clientFingerprint:
+          request.headers.get("x-client-fingerprint")?.trim() || null,
+        clientNonce: request.headers.get("x-client-nonce")?.trim() || null,
       });
     }
     const result = await daemonAuthCheck({
@@ -1788,9 +1843,13 @@ export async function authorizeAuthKeyRequest(
   const authKey = authKeyFromBody(body) || fromQuery;
   if (!authKey) return null;
   try {
+    const seen = await clientAddresses(request);
     return await respondToAuthKey(authKey, {
       authKey,
-      category: typeof body.category === "string" ? body.category : url.searchParams.get("category"),
+      category:
+        typeof body.category === "string"
+          ? body.category
+          : url.searchParams.get("category"),
       productKey:
         (typeof body.productKey === "string" && body.productKey) ||
         (typeof body.product_key === "string" && body.product_key) ||
@@ -1798,14 +1857,20 @@ export async function authorizeAuthKeyRequest(
       hostname: typeof body.hostname === "string" ? body.hostname : undefined,
       os: typeof body.os === "string" ? body.os : undefined,
       ip: typeof body.ip === "string" ? body.ip : undefined,
+      ipv4: (typeof body.ipv4 === "string" && body.ipv4) || seen.ipv4,
+      ipv6: (typeof body.ipv6 === "string" && body.ipv6) || seen.ipv6,
       approxLocation:
         (typeof body.approxLocation === "string" && body.approxLocation) ||
         (typeof body.location === "string" && body.location) ||
         undefined,
       requestIp: await clientIp(request),
+      clientFingerprint:
+        request.headers.get("x-client-fingerprint")?.trim() || null,
+      clientNonce: request.headers.get("x-client-nonce")?.trim() || null,
     });
   } catch (err) {
-    return jsonError(err, 403);
+    const message = err instanceof Error ? err.message : "Authorize failed";
+    return jsonError(message, authErrorStatus(message));
   }
 }
 

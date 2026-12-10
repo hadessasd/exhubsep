@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { Copy, Download, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +46,12 @@ export function PaymentsPanel() {
   const [amount, setAmount] = useState("450");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lastSim, setLastSim] = useState<{
+    sessionId: string;
+    authCode?: string | null;
+    activateUrl?: string;
+    invoiceNumber?: string;
+  } | null>(null);
 
   const load = useCallback(async (query: string) => {
     setLoading(true);
@@ -105,7 +111,17 @@ export function PaymentsPanel() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Simulator failed");
-      toast.success("Test purchase recorded");
+      setLastSim({
+        sessionId: data.sessionId,
+        authCode: data.authCode || null,
+        activateUrl: data.activateUrl,
+        invoiceNumber: data.invoiceNumber,
+      });
+      toast.success(
+        data.authCode
+          ? "Test purchase recorded + active auth code issued"
+          : "Test purchase recorded",
+      );
       await load(q);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Simulator failed");
@@ -149,8 +165,51 @@ export function PaymentsPanel() {
         </Button>
       </form>
       <p className="text-[11px] text-muted">
-        Simulator writes a test record marked simulated. It is not a live Stripe charge.
+        Simulator writes a test purchase + invoice record + active auth code (not a live Stripe charge).
       </p>
+
+      {lastSim ? (
+        <Card className="border-emerald-200 bg-emerald-50/40">
+          <CardContent className="space-y-2 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold text-emerald-900">
+                Simulated payment ready{lastSim.invoiceNumber ? ` · ${lastSim.invoiceNumber}` : ""}
+              </p>
+              {lastSim.activateUrl ? (
+                <a
+                  href={lastSim.activateUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                >
+                  Open /activate
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : null}
+            </div>
+            {lastSim.authCode ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="break-all rounded-lg bg-white px-2.5 py-1.5 font-mono text-[11px] text-fg">
+                  {lastSim.authCode}
+                </code>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(lastSim.authCode!);
+                    toast.success("Copied auth code");
+                  }}
+                >
+                  <Copy className="h-3 w-3" />
+                  Copy
+                </Button>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {loading ? <p className="text-sm text-muted">Loading…</p> : null}
       {!loading && rows.length === 0 ? (

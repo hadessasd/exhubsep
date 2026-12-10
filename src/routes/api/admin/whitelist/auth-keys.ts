@@ -8,11 +8,12 @@ import {
   requireAdminFromRequest,
   revokeManualAuthKey,
   SOFTWARE_WHITELIST_CATEGORIES,
+  unbindAuthKeyFingerprint,
 } from "@/lib/server/whitelist";
 
 /**
- * Admin: generate / list / revoke auth keys for software categories.
- * Clients authorize via POST /api/whitelist/verify (or /activate) with authKey only.
+ * Admin: generate / list / unbind Mac lock / revoke auth keys for software categories.
+ * Clients authorize via POST /api/whitelist/activate (or /verify) with authKey only.
  */
 export const Route = createFileRoute("/api/admin/whitelist/auth-keys")({
   server: {
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/api/admin/whitelist/auth-keys")({
         try {
           await requireAdminFromRequest(request);
           const body = (await request.json()) as {
-            action?: "create" | "revoke";
+            action?: "create" | "revoke" | "unbind";
             category?: string;
             keyName?: string;
             note?: string;
@@ -49,6 +50,12 @@ export const Route = createFileRoute("/api/admin/whitelist/auth-keys")({
             if (!body.id?.trim()) return jsonError("id required", 400);
             await revokeManualAuthKey(body.id.trim());
             return json({ ok: true, revoked: true, id: body.id.trim() });
+          }
+
+          if (action === "unbind") {
+            if (!body.id?.trim()) return jsonError("id required", 400);
+            const updated = await unbindAuthKeyFingerprint(body.id.trim());
+            return json({ ok: true, unbound: true, id: updated.id });
           }
 
           if (!body.category?.trim()) {
@@ -72,7 +79,7 @@ export const Route = createFileRoute("/api/admin/whitelist/auth-keys")({
             ok: true,
             ...created,
             redeemHint:
-              "Authorize with POST /api/whitelist/verify { authKey, category? }. Key stays active until revoked or expired.",
+              "Authorize with POST /api/whitelist/activate { authKey, category? }. Key stays active until revoked or expired.",
           });
         } catch (err) {
           return jsonError(err, 400);

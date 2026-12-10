@@ -1,14 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  classifyProductKey,
   endSubscriptionAccess,
   grantWeeklyProctorAccess,
+  isStripeSessionPaid,
   isWeeklyProctorCheckout,
   paymentForSubscription,
   recordPurchaseLog,
   renewSubscriptionAccess,
+  resolveProductFromStripeSession,
   upsertPaidSession,
+  type StripeSessionLike,
 } from "@/lib/server/stripe-payments";
-import { attachSalePayment, splitClientRef } from "@/lib/server/sale-records";
+import { attachSalePayment } from "@/lib/server/sale-records";
+import {
+  issuePurchaseAuthKey,
+  whitelistCategoryFromProductKey,
+} from "@/lib/server/whitelist";
+import {
+  getProductBilling,
+  recurringAccessUntil,
+} from "@/lib/server/payment-links";
+import { getCatalogPackage } from "@/lib/server/catalog-sections";
 
 export const Route = createFileRoute("/api/stripe/webhook")({
   server: {
@@ -43,45 +56,52 @@ export const Route = createFileRoute("/api/stripe/webhook")({
           const constructed = stripe.webhooks.constructEvent(body, sig, secret);
           event = constructed as unknown as typeof event;
 
-          if (event.type === "checkout.session.completed") {
-            const session = event.data.object as {
-              id: string;
-              payment_status?: string;
-              status?: string;
-              amount_total?: number | null;
-              currency?: string | null;
-              client_reference_id?: string | null;
-              payment_intent?: string | { id: string } | null;
-              customer_details?: { email?: string | null } | null;
-              customer_email?: string | null;
-              metadata?: Record<string, string> | null;
-              mode?: string;
-              subscription?: string | { id?: string } | null;
-              customer?: string | { id?: string } | null;
-              invoice?: string | { id?: string } | null;
-            };
+          if (
+            event.type === "checkout.session.completed" ||
+            event.type === "checkout.session.async_payment_succeeded"
+          ) {
+            let session = event.data.object as unknown as StripeSessionLike;
 
             const paid =
-              session.payment_status === "paid" ||
-              session.status === "complete";
+              event.type === "checkout.session.async_payment_succeeded" ||
+              isStripeSessionPaid(session);
             if (paid && session.id) {
+              // If client_reference_id/metadata are missing, expand line_items from Stripe API
+              if (
+                apiKey &&
+                !session.client_reference_id &&
+                !session.metadata?.product_key
+              ) {
+                try {
+                  session = (await stripe.checkout.sessions.retrieve(session.id, {
+                    expand: [
+                      "line_items",
+                      "line_items.data.price.product",
+                      "payment_intent.latest_charge",
+                    ],
+                  })) as unknown as StripeSessionLike;
+                } catch {
+                  /* keep webhook payload */
+                }
+              }
+
+              const piObj =
+                session.payment_intent && typeof session.payment_intent === "object"
+                  ? session.payment_intent
+                  : null;
               const pi =
                 typeof session.payment_intent === "string"
                   ? session.payment_intent
-                  : session.payment_intent?.id ?? null;
-              const productRef =
-                session.client_reference_id ||
-                session.metadata?.product_key ||
-                undefined;
-              const parsed = splitClientRef(productRef);
-              let productKey = parsed.productKey || undefined;
+                  : piObj?.id ?? null;
+              const resolved = resolveProductFromStripeSession(session);
+              let productKey = resolved.productKey;
               const subscriptionId =
                 typeof session.subscription === "string"
                   ? session.subscription
                   : session.subscription?.id ?? null;
               const weekly = isWeeklyProctorCheckout({
                 productKey,
-                amountCents: session.amount_total,
+                amountCents: session.amount_subtotal ?? session.amount_total,
                 mode: session.mode,
               });
               if (weekly) productKey = "proctor-universal-proctor-bypass";
@@ -93,12 +113,25 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 typeof session.invoice === "string"
                   ? session.invoice
                   : session.invoice?.id ?? null;
-              let chargeId: string | null = null;
-              if (pi && apiKey) {
+              let chargeId: string | null =
+                typeof piObj?.latest_charge === "string"
+                  ? piObj.latest_charge
+                  : piObj?.latest_charge?.id ?? null;
+              let receiptUrl: string | null =
+                piObj?.latest_charge && typeof piObj.latest_charge === "object"
+                  ? piObj.latest_charge.receipt_url ?? null
+                  : null;
+              if (!chargeId && pi && apiKey) {
                 try {
-                  const intent = await stripe.paymentIntents.retrieve(pi);
+                  const intent = await stripe.paymentIntents.retrieve(pi, {
+                    expand: ["latest_charge"],
+                  });
                   const charge = intent.latest_charge;
                   chargeId = typeof charge === "string" ? charge : charge?.id ?? null;
+                  receiptUrl =
+                    charge && typeof charge === "object"
+                      ? (charge as { receipt_url?: string | null }).receipt_url ?? null
+                      : null;
                 } catch {
                   chargeId = null;
                 }
@@ -111,7 +144,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 productKey,
                 productLabel: weekly
                   ? "Proctor weekly"
-                  : session.metadata?.product_label ?? null,
+                  : resolved.productLabel ?? null,
                 customerEmail:
                   session.customer_details?.email ||
                   session.customer_email ||
@@ -120,6 +153,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 chargeId,
                 customerId,
                 invoiceId,
+                receiptUrl,
                 meta: {
                   mode: session.mode,
                   subscriptionId,
@@ -129,34 +163,34 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                   metadata: session.metadata,
                 },
               });
-              if (parsed.saleId) {
-                await attachSalePayment({
-                  saleId: parsed.saleId,
-                  sessionId: session.id,
-                  paymentIntent: pi,
-                  chargeId,
-                  stripeInvoiceId: invoiceId,
-                  subscriptionId,
-                  customerId,
-                  customerEmail:
-                    session.customer_details?.email ||
-                    session.customer_email ||
-                    null,
-                  amountCents: session.amount_total ?? 0,
-                });
-              }
-              if (weekly) {
-                let periodEnd: string | null = null;
-                if (subscriptionId && apiKey) {
-                  try {
-                    const sub = await stripe.subscriptions.retrieve(subscriptionId);
-                    const end = (sub as { current_period_end?: number | null })
-                      .current_period_end;
-                    if (end) periodEnd = new Date(end * 1000).toISOString();
-                  } catch {
-                    periodEnd = null;
-                  }
+              await attachSalePayment({
+                saleId: resolved.saleId,
+                sessionId: session.id,
+                paymentIntent: pi,
+                chargeId,
+                stripeInvoiceId: invoiceId,
+                subscriptionId,
+                customerId,
+                customerEmail:
+                  session.customer_details?.email ||
+                  session.customer_email ||
+                  null,
+                amountCents: session.amount_total ?? 0,
+              });
+
+              let periodEnd: string | null = null;
+              if (subscriptionId && apiKey) {
+                try {
+                  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+                  const end = (sub as { current_period_end?: number | null })
+                    .current_period_end;
+                  if (end) periodEnd = new Date(end * 1000).toISOString();
+                } catch {
+                  periodEnd = null;
                 }
+              }
+
+              if (weekly) {
                 await grantWeeklyProctorAccess({
                   sessionId: session.id,
                   subscriptionId,
@@ -167,6 +201,47 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                     subscriptionId,
                     expiresAt: periodEnd,
                   });
+                }
+              } else {
+                // Idempotently pre-issue auth keys for resolved software purchases on webhook
+                // (bare tier `standard|pro|premium` waits for exam pick on /activate).
+                const cls = classifyProductKey(productKey);
+                const isBareTier = ["standard", "pro", "premium", "unknown"].includes(
+                  productKey.toLowerCase(),
+                );
+                if (cls.flow !== "progress" && !isBareTier) {
+                  try {
+                    const custom = await getCatalogPackage(productKey);
+                    const category = custom
+                      ? custom.sectionId
+                      : whitelistCategoryFromProductKey(productKey);
+                    const billing = custom
+                      ? {
+                          billingMode: custom.billingMode,
+                          billingInterval: custom.billingInterval,
+                        }
+                      : await getProductBilling(productKey);
+                    const isRecurring =
+                      billing.billingMode === "recurring" ||
+                      session.mode === "subscription";
+                    const expiresAt = isRecurring
+                      ? periodEnd || recurringAccessUntil(billing.billingInterval)
+                      : null;
+                    await issuePurchaseAuthKey({
+                      productKey: category,
+                      stripeSessionId: session.id,
+                      keyName: `${category.toUpperCase()}${cls.tier ? ` ${cls.tier}` : ""} · paid auth code`,
+                      note: `Stripe webhook · product ${productKey} · category ${category}`,
+                      expiresAt,
+                      billingMode: isRecurring ? "recurring" : "one_time",
+                      stripeSubscriptionId: subscriptionId,
+                    });
+                  } catch (issueErr) {
+                    console.error(
+                      "[stripe webhook] pre-issue auth key failed:",
+                      issueErr instanceof Error ? issueErr.message : issueErr,
+                    );
+                  }
                 }
               }
             }

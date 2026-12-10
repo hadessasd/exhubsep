@@ -107,10 +107,42 @@ export const Route = createFileRoute("/api/activate/session")({
               (payment.productKey || "").toLowerCase(),
             );
             if (!hasActiveToken && !bareTier) {
+              const custom = await getCatalogPackage(payment.productKey);
+              const whitelistCategory = custom
+                ? custom.sectionId
+                : whitelistCategoryFromProductKey(payment.productKey);
+              const tier = custom?.tier || tierFromKey(payment.productKey, classification);
+              const billing = custom
+                ? {
+                    billingMode: custom.billingMode,
+                    billingInterval: custom.billingInterval,
+                  }
+                : await getProductBilling(payment.productKey);
+              const isRecurring =
+                billing.billingMode === "recurring" ||
+                Boolean(payment.subscriptionId);
+              const expiresAt = isRecurring
+                ? recurringAccessUntil(billing.billingInterval)
+                : null;
+              const labelKind = (
+                custom?.sectionId ||
+                classification.exam ||
+                whitelistCategory ||
+                "exam"
+              ).toUpperCase();
+              const keyName =
+                classification.kind === "proctor" || classification.kind === "tools"
+                  ? `${labelKind} · paid auth code`
+                  : `${labelKind} ${tier} · paid auth code`;
+
               const issued = await issuePurchaseAuthKey({
-                productKey: payment.productKey,
+                productKey: whitelistCategory,
                 stripeSessionId: sessionId,
-                keyName: undefined,
+                keyName,
+                note: `Stripe purchase · product ${payment.productKey} · category ${whitelistCategory} · ${isRecurring ? "recurring" : "one_time"}`,
+                expiresAt,
+                billingMode: isRecurring ? "recurring" : "one_time",
+                stripeSubscriptionId: payment.subscriptionId,
               });
               issuedAuthCode = issued.authCode;
               if (issued.created) {
@@ -123,7 +155,8 @@ export const Route = createFileRoute("/api/activate/session")({
               machines = await listMachinesByStripeSession(sessionId);
             } else if (hasActiveToken) {
               issuedAuthCode =
-                machines.find((m) => m.sessionToken)?.sessionToken || null;
+                machines.find((m) => m.sessionToken && m.status !== "blocked")
+                  ?.sessionToken || null;
             }
           }
 
