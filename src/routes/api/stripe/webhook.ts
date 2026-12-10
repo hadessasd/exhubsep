@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   endSubscriptionAccess,
+  grantWeeklyProctorAccess,
+  isWeeklyProctorCheckout,
+  paymentForSubscription,
   recordPurchaseLog,
   renewSubscriptionAccess,
   upsertPaidSession,
@@ -71,11 +74,17 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 session.metadata?.product_key ||
                 undefined;
               const parsed = splitClientRef(productRef);
-              const productKey = parsed.productKey || undefined;
+              let productKey = parsed.productKey || undefined;
               const subscriptionId =
                 typeof session.subscription === "string"
                   ? session.subscription
                   : session.subscription?.id ?? null;
+              const weekly = isWeeklyProctorCheckout({
+                productKey,
+                amountCents: session.amount_total,
+                mode: session.mode,
+              });
+              if (weekly) productKey = "proctor-universal-proctor-bypass";
               const customerId =
                 typeof session.customer === "string"
                   ? session.customer
@@ -100,7 +109,9 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 amountCents: session.amount_total ?? 0,
                 currency: session.currency ?? "usd",
                 productKey,
-                productLabel: session.metadata?.product_label ?? null,
+                productLabel: weekly
+                  ? "Proctor weekly"
+                  : session.metadata?.product_label ?? null,
                 customerEmail:
                   session.customer_details?.email ||
                   session.customer_email ||
@@ -133,6 +144,30 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                     null,
                   amountCents: session.amount_total ?? 0,
                 });
+              }
+              if (weekly) {
+                let periodEnd: string | null = null;
+                if (subscriptionId && apiKey) {
+                  try {
+                    const sub = await stripe.subscriptions.retrieve(subscriptionId);
+                    const end = (sub as { current_period_end?: number | null })
+                      .current_period_end;
+                    if (end) periodEnd = new Date(end * 1000).toISOString();
+                  } catch {
+                    periodEnd = null;
+                  }
+                }
+                await grantWeeklyProctorAccess({
+                  sessionId: session.id,
+                  subscriptionId,
+                  expiresAt: periodEnd,
+                });
+                if (subscriptionId && periodEnd) {
+                  await renewSubscriptionAccess({
+                    subscriptionId,
+                    expiresAt: periodEnd,
+                  });
+                }
               }
             }
           }
@@ -192,9 +227,25 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             }
             if (!end && invoice.period_end) end = invoice.period_end;
             if (sub && end) {
+              const periodEnd = new Date(end * 1000).toISOString();
+              const payment = await paymentForSubscription(sub);
+              if (
+                payment &&
+                isWeeklyProctorCheckout({
+                  productKey: payment.productKey,
+                  amountCents: payment.amountCents,
+                  mode: "subscription",
+                })
+              ) {
+                await grantWeeklyProctorAccess({
+                  sessionId: payment.sessionId,
+                  subscriptionId: sub,
+                  expiresAt: periodEnd,
+                });
+              }
               await renewSubscriptionAccess({
                 subscriptionId: sub,
-                expiresAt: new Date(end * 1000).toISOString(),
+                expiresAt: periodEnd,
               });
             }
           }

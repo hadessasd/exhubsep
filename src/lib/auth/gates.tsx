@@ -84,30 +84,31 @@ export function UserButton({ compact = false }: { compact?: boolean }) {
           {short}
         </span>
       )}
-      {authEnabled && (
-        <Link
-          to="/account"
-          className="shrink-0 text-xs font-medium text-fg-muted underline-offset-4 hover:text-primary hover:underline sm:text-sm"
-        >
-          Settings
-        </Link>
-      )}
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              sessionStorage.removeItem("examhub.just-signed-in");
-              sessionStorage.removeItem("examhub.auth-navigating");
-            } catch {
-              /* ignore */
-            }
-            void signOut();
-          }}
-          className="shrink-0 cursor-pointer text-xs font-medium text-fg-muted underline-offset-4 hover:text-primary hover:underline sm:text-sm"
-        >
-          Out
-        </button>
-      )}
+      {authEnabled ? (
+        <>
+          <Link
+            to="/account"
+            className="shrink-0 text-xs font-medium text-fg-muted underline-offset-4 hover:text-primary hover:underline sm:text-sm"
+          >
+            Settings
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.removeItem("examhub.just-signed-in");
+                sessionStorage.removeItem("examhub.auth-navigating");
+              } catch {
+                /* ignore */
+              }
+              void signOut();
+            }}
+            className="shrink-0 cursor-pointer text-xs font-medium text-fg-muted underline-offset-4 hover:text-primary hover:underline sm:text-sm"
+          >
+            Out
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

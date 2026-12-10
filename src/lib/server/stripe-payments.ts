@@ -810,6 +810,81 @@ export async function endSubscriptionAccess(input: {
   `;
 }
 
+const WEEKLY_PROCTOR_CENTS_MIN = 1600;
+const WEEKLY_PROCTOR_CENTS_MAX = 1999;
+
+/** The $17.99/week proctor Payment Link, with or without a client reference. */
+export function isWeeklyProctorCheckout(input: {
+  productKey?: string | null;
+  amountCents?: number | null;
+  mode?: string | null;
+}): boolean {
+  const key = (input.productKey || "").trim().toLowerCase();
+  if (
+    key === "proctor-universal-proctor-bypass" ||
+    key === "proctor" ||
+    key.startsWith("proctor-") ||
+    key.includes("lockdown") ||
+    key.includes("honorlock")
+  ) {
+    return true;
+  }
+  const cents = input.amountCents ?? -1;
+  return (
+    input.mode === "subscription" &&
+    cents >= WEEKLY_PROCTOR_CENTS_MIN &&
+    cents <= WEEKLY_PROCTOR_CENTS_MAX
+  );
+}
+
+/**
+ * Paid weekly proctor checkout → one active auth code on the serial list.
+ * Later invoices extend it. A missed payment or a finished cancel expires it.
+ */
+export async function grantWeeklyProctorAccess(input: {
+  sessionId: string;
+  subscriptionId?: string | null;
+  expiresAt?: string | null;
+}): Promise<void> {
+  const sessionId = input.sessionId.trim();
+  if (!sessionId) return;
+  const { issuePurchaseAuthKey } = await import("@/lib/server/whitelist");
+  const expiresAt =
+    input.expiresAt ||
+    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  await issuePurchaseAuthKey({
+    productKey: "proctor",
+    stripeSessionId: sessionId,
+    keyName: "Proctor weekly · auth code",
+    note: "Weekly proctor plan. Listed while the Stripe week is paid. Removed when that week ends or a renewal is not paid.",
+    expiresAt,
+    billingMode: "recurring",
+    stripeSubscriptionId: input.subscriptionId ?? null,
+  });
+}
+
+export async function paymentForSubscription(
+  subscriptionId: string,
+): Promise<{ sessionId: string; productKey: string; amountCents: number } | null> {
+  const sub = subscriptionId.trim();
+  if (!sub) return null;
+  await ensureSubscriptionColumns();
+  const sql = await getSql();
+  const rows = (await sql`
+    SELECT session_id, product_key, amount_cents FROM stripe_payments
+    WHERE subscription_id = ${sub}
+    ORDER BY created_at DESC
+    LIMIT 1
+  `) as Array<{ session_id: string; product_key: string | null; amount_cents: number | null }>;
+  const row = rows[0];
+  if (!row?.session_id) return null;
+  return {
+    sessionId: row.session_id,
+    productKey: row.product_key || "",
+    amountCents: Number(row.amount_cents ?? 0),
+  };
+}
+
 export type AccountSubscription = {
   subscriptionId: string;
   sessionId: string;

@@ -1270,6 +1270,7 @@ export async function listAuthKeys(
   category?: string | null,
 ): Promise<AuthKeyListRow[]> {
   await ensureMachineTable();
+  await expireLapsedMachines();
   const sql = await getSql();
   const scope = category?.trim()
     ? normalizeWhitelistProductKey(category)
