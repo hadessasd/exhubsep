@@ -31,6 +31,8 @@ type Machine = {
   sessionToken: string | null;
   lastSeenAt: string | null;
   lastIp: string | null;
+  ipv4?: string | null;
+  ipv6?: string | null;
   city: string | null;
   country: string | null;
   os: string | null;
@@ -1112,7 +1114,13 @@ export function MachinesPanel() {
                         </td>
                         <td className="p-3">
                           <div className="font-black text-fg">
-                            {machine.lastIp || "0.0.0.0"}
+                            {machine.lastIp || "—"}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[10px] text-muted">
+                            IPv4: {machine.ipv4 || "—"}
+                          </div>
+                          <div className="font-mono text-[10px] text-muted">
+                            IPv6: {machine.ipv6 || "—"}
                           </div>
                           <div className="mt-0.5 text-xs font-bold text-muted">
                             {machine.city || "-"}, {machine.country || "-"}

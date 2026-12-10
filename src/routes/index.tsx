@@ -436,6 +436,59 @@ function SectionHeading({
   );
 }
 
+function ProductSection({ product }: { product: (typeof PRODUCTS)[number] }) {
+  const tier = product.tier;
+  const features = product.features.filter((f) => !/^everything in /i.test(f)).slice(0, 6);
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition hover:shadow-md">
+      <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+              {product.category === "proctoring" ? "Proctor" : product.category.toUpperCase()}
+            </span>
+            {tier ? (
+              <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold capitalize text-primary">
+                {tier}
+              </span>
+            ) : null}
+            {product.badge ? (
+              <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+                {product.badge}
+              </span>
+            ) : null}
+          </div>
+          <h3 className="mt-2 text-lg font-semibold text-fg sm:text-xl">{product.name}</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{product.shortDescription}</p>
+          {features.length ? (
+            <ul className="mt-4 grid gap-1.5 sm:grid-cols-2">
+              {features.map((f) => (
+                <li key={f} className="flex items-start gap-2 text-sm text-fg-muted">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+        <div className="flex flex-col items-start justify-between gap-3 border-t border-border bg-bg-soft/40 p-5 sm:p-6 lg:border-l lg:border-t-0">
+          <div>
+            <p className="text-2xl font-bold text-fg">${product.priceUsd}</p>
+            <p className="mt-0.5 text-xs text-muted">one-time</p>
+          </div>
+          <Link
+            to="/products/$slug"
+            params={{ slug: product.slug }}
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-fg transition hover:bg-primary-hover"
+          >
+            View details
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CatalogBlock({
   id,
   eyebrow,
@@ -471,22 +524,17 @@ function CatalogBlock({
           icon={icon}
           moreHref={moreHref}
         />
-        {/* One category box: video + packages side-by-side (stacked on mobile) */}
-        <div className="comic-panel category-box overflow-hidden bg-surface p-3 sm:p-4">
-          <div className="grid gap-4 lg:has-[data-showcase]:grid-cols-[minmax(220px,38%)_minmax(0,1fr)] lg:has-[data-showcase]:items-start">
-            {showcaseCategory ? (
+        {/* Full-width product sections — one clean block per product */}
+        <div className="space-y-6">
+          {showcaseCategory ? (
+            <div className="overflow-hidden rounded-2xl border border-border bg-surface">
               <CategoryShowcaseVideo category={showcaseCategory} />
-            ) : null}
-            <div className="min-w-0 space-y-4">
-              {hasTiers ? (
-                <TierComparison products={products} className="!mb-0" />
-              ) : null}
-              <div className="stagger-in grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {products.map((p) => (
-                  <ProductCard key={p.id} product={p} />
-                ))}
-              </div>
             </div>
+          ) : null}
+          <div className="space-y-4">
+            {products.map((p) => (
+              <ProductSection key={p.id} product={p} />
+            ))}
           </div>
         </div>
       </section>

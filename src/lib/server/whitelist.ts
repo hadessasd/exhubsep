@@ -45,6 +45,10 @@ export type MachineRow = {
   sessionToken: string | null;
   lastSeenAt: string | null;
   lastIp: string | null;
+  /** Applicant local IPv4, if the client reported one. */
+  ipv4: string | null;
+  /** Applicant local or public IPv6, if reported or observed. */
+  ipv6: string | null;
   city: string | null;
   country: string | null;
   os: string | null;
@@ -194,6 +198,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS machine_whitelist_hash_product_uidx
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS stripe_session_id TEXT`,
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS raw_serial_note TEXT`,
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS approx_location TEXT`,
+      `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS ipv4 TEXT`,
+      `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS ipv6 TEXT`,
     ]) {
       try {
         await sql.query(col);
@@ -228,6 +234,8 @@ function rowToMachine(r: Record<string, unknown>): MachineRow {
       ? new Date(r.last_seen_at as string).toISOString()
       : null,
     lastIp: (r.last_ip as string) ?? null,
+    ipv4: (r.ipv4 as string) ?? null,
+    ipv6: (r.ipv6 as string) ?? null,
     city: (r.city as string) ?? null,
     country: (r.country as string) ?? null,
     os: (r.os as string) ?? null,
@@ -531,13 +539,92 @@ async function touchLastSeen(id: string, lastIp?: string | null): Promise<void> 
   `;
 }
 
-/** Public: machine requests verification (status pending). Never mutates an existing row. */
+function looksLikeV4(value: string): boolean {
+  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)) return false;
+  return value.split(".").every((part) => {
+    const n = Number(part);
+    return n >= 0 && n <= 255;
+  });
+}
+
+/** Keep only a real IPv4 or IPv6 literal. Drops hostnames and junk. */
+export function sanitizeIp(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  let ip = value.trim().replace(/^\[|\]$/g, "");
+  if (!ip || ip.length > 45) return null;
+  if (ip.toLowerCase().startsWith("::ffff:")) ip = ip.slice(7);
+  if (looksLikeV4(ip)) return ip;
+  if (ip.includes(":") && /^[0-9a-fA-F:]+$/.test(ip)) return ip.toLowerCase();
+  return null;
+}
+
+export function splitIpFamily(ip: string | null | undefined): {
+  ipv4: string | null;
+  ipv6: string | null;
+} {
+  const clean = sanitizeIp(ip);
+  if (!clean) return { ipv4: null, ipv6: null };
+  if (looksLikeV4(clean)) return { ipv4: clean, ipv6: null };
+  return { ipv4: null, ipv6: clean };
+}
+
+/** Public address seen by the server, plus any v4/v6 in forwarded headers. */
+export async function clientAddresses(request: Request): Promise<{
+  publicIp: string | null;
+  ipv4: string | null;
+  ipv6: string | null;
+}> {
+  const forwarded = request.headers.get("x-forwarded-for") || "";
+  const candidates = [
+    request.headers.get("cf-connecting-ip"),
+    request.headers.get("x-real-ip"),
+    ...forwarded.split(","),
+  ];
+  let ipv4: string | null = null;
+  let ipv6: string | null = null;
+  for (const raw of candidates) {
+    const split = splitIpFamily(raw);
+    if (!ipv4 && split.ipv4) ipv4 = split.ipv4;
+    if (!ipv6 && split.ipv6) ipv6 = split.ipv6;
+  }
+  return { publicIp: ipv4 || ipv6, ipv4, ipv6 };
+}
+
+async function saveNetwork(
+  id: string,
+  meta: {
+    lastIp?: string | null;
+    hostname?: string | null;
+    ipv4?: string | null;
+    ipv6?: string | null;
+  },
+): Promise<void> {
+  const sql = await getSql();
+  const ipv4 = sanitizeIp(meta.ipv4);
+  const ipv6 = sanitizeIp(meta.ipv6);
+  const hostname = clipText(meta.hostname, 120);
+  const lastIp = sanitizeIp(meta.lastIp) || clipText(meta.lastIp, 80);
+  await sql`
+    UPDATE machine_whitelist SET
+      last_seen_at = now(),
+      last_ip = COALESCE(${lastIp}, last_ip),
+      hostname = COALESCE(${hostname}, hostname),
+      ipv4 = COALESCE(${ipv4}, ipv4),
+      ipv6 = COALESCE(${ipv6}, ipv6),
+      updated_at = now()
+    WHERE id = ${id}
+  `;
+}
+
+/** Public: machine requests verification (status pending). Never mutates an existing row's status. */
 export async function requestVerification(input: {
   machineId: string;
   keyName?: string;
   hostname?: string;
   note?: string;
   lastIp?: string;
+  ipv4?: string;
+  ipv6?: string;
   city?: string;
   country?: string;
   os?: string;
@@ -556,8 +643,17 @@ export async function requestVerification(input: {
   const existing =
     scoped || all.find((row) => row.status === "active") || all[0] || null;
 
+  const observed = splitIpFamily(input.lastIp);
+  const ipv4 = sanitizeIp(input.ipv4) || observed.ipv4;
+  const ipv6 = sanitizeIp(input.ipv6) || observed.ipv6;
+
   if (existing) {
-    await touchLastSeen(existing.id, input.lastIp);
+    await saveNetwork(existing.id, {
+      lastIp: input.lastIp,
+      hostname: input.hostname,
+      ipv4,
+      ipv6,
+    });
     return (await getMachineById(existing.id)) || existing;
   }
 
@@ -567,7 +663,7 @@ export async function requestVerification(input: {
   if (note && serial && note.toUpperCase().includes(serial)) note = null;
 
   try {
-    return await upsertMachine({
+    const created = await upsertMachine({
       keyName: clipText(input.keyName, 80) || "Pending machine",
       machineInput: input.machineId,
       hostname: clipText(input.hostname, 120) || undefined,
@@ -582,6 +678,13 @@ export async function requestVerification(input: {
       rawSerialNote: null,
       productKey: scope,
     });
+    await saveNetwork(created.id, {
+      lastIp: input.lastIp,
+      hostname: input.hostname,
+      ipv4,
+      ipv6,
+    });
+    return (await getMachineById(created.id)) || created;
   } catch (err) {
     const raced = await findMachineByInput(input.machineId, scope);
     if (raced) return raced;
@@ -1224,6 +1327,8 @@ export type AuthKeyAuthorizeInput = {
   approxLocation?: string | null;
   requestIp?: string | null;
   os?: string | null;
+  ipv4?: string | null;
+  ipv6?: string | null;
 };
 
 /** @deprecated kept for type compat — serial no longer used */
@@ -1319,11 +1424,16 @@ export async function authorizeByAuthKey(input: AuthKeyAuthorizeInput): Promise<
   const hostname = clipText(input.hostname, 120);
   const approx = clipText(input.approxLocation, 160);
   const os = clipText(input.os, 32);
+  const fromIp = splitIpFamily(ip);
+  const ipv4 = sanitizeIp(input.ipv4) || fromIp.ipv4;
+  const ipv6 = sanitizeIp(input.ipv6) || fromIp.ipv6;
 
   await sql`
     UPDATE machine_whitelist SET
       hostname = COALESCE(${hostname}, hostname),
-      last_ip = COALESCE(${ip}, last_ip),
+      last_ip = COALESCE(${sanitizeIp(ip) || clipText(ip, 80)}, last_ip),
+      ipv4 = COALESCE(${ipv4}, ipv4),
+      ipv6 = COALESCE(${ipv6}, ipv6),
       approx_location = COALESCE(${approx}, approx_location),
       os = COALESCE(${os}, os),
       last_seen_at = now(),

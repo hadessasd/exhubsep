@@ -752,8 +752,8 @@ export function DeliveryPanel() {
         </CardContent>
       </Card>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-bold text-fg">Saved assets</h3>
+      <div className="space-y-6">
+        <h3 className="text-sm font-bold text-fg">Saved deliveries by product</h3>
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : assets.length === 0 ? (
@@ -762,65 +762,101 @@ export function DeliveryPanel() {
             across Standard/Pro/Premium, or pick a tier-only scope when needed.
           </p>
         ) : (
-          assets.map((a) => (
-            <Card key={a.id}>
-              <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-fg">{a.label}</span>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {a.scopeKey}
-                    </Badge>
-                    {a.hasFileBlob ? (
-                      <Badge className="bg-green-100 text-green-800">
-                        Uploaded file
-                      </Badge>
-                    ) : null}
-                  </div>
-                  {a.fileUrl ? (
-                    <a
-                      href={a.downloadPath || a.fileUrl}
-                      className="block truncate text-xs text-primary hover:underline"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {a.downloadPath || a.fileUrl}
-                    </a>
-                  ) : null}
-                  {a.message ? (
-                    <p className="text-xs text-fg-muted">{a.message}</p>
-                  ) : null}
-                  {a.instructions ? (
-                    <p className="text-xs text-fg">{a.instructions}</p>
-                  ) : null}
-                  {a.steps ? (
-                    <pre className="mt-1 max-h-20 overflow-auto whitespace-pre-wrap rounded bg-bg-soft p-2 text-[10px]">
-                      {a.steps}
-                    </pre>
-                  ) : null}
-                </div>
-                <div className="flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      applyPreset({ scopeKey: a.scopeKey, label: a.label })
-                    }
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-red-600"
-                    onClick={() => void remove(a.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))
+          (() => {
+            const exams = ["sat", "act", "gre", "gmat", "proctor"] as const;
+            const used = new Set<string>();
+            const sections = exams.map((exam) => {
+              const group = assets.filter((a) => {
+                const key = a.scopeKey.toLowerCase();
+                const cat = (a.category || "").toLowerCase();
+                const hit = key.startsWith(`${exam}-`) || cat === exam;
+                if (hit) used.add(a.id);
+                return hit;
+              });
+              return { exam, group };
+            });
+            const other = assets.filter((a) => !used.has(a.id));
+            const blocks = [
+              ...sections.filter((s) => s.group.length),
+              ...(other.length
+                ? [{ exam: "other" as const, group: other }]
+                : []),
+            ];
+            return (
+              <>
+                {blocks.map(({ exam, group }) => (
+                  <section key={exam} className="space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">
+                      {exam === "proctor"
+                        ? "Proctor"
+                        : exam === "other"
+                          ? "Other"
+                          : exam.toUpperCase()}
+                    </h4>
+                    {group.map((a) => (
+                      <Card key={a.id}>
+                        <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-fg">{a.label}</span>
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                {a.scopeKey}
+                              </Badge>
+                              {a.os ? (
+                                <Badge variant="outline" className="text-[10px]">
+                                  {a.os}
+                                </Badge>
+                              ) : null}
+                              {a.hasFileBlob ? (
+                                <Badge className="bg-green-100 text-green-800">
+                                  Uploaded file
+                                </Badge>
+                              ) : null}
+                            </div>
+                            {a.fileUrl ? (
+                              <a
+                                href={a.downloadPath || a.fileUrl}
+                                className="block truncate text-xs text-primary hover:underline"
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {a.downloadPath || a.fileUrl}
+                              </a>
+                            ) : null}
+                            {a.message ? (
+                              <p className="text-xs text-fg-muted">{a.message}</p>
+                            ) : null}
+                            {a.instructions ? (
+                              <p className="text-xs text-fg">{a.instructions}</p>
+                            ) : null}
+                          </div>
+                          <div className="flex gap-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                applyPreset({ scopeKey: a.scopeKey, label: a.label })
+                              }
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-600"
+                              onClick={() => void remove(a.id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </section>
+                ))}
+              </>
+            );
+          })()
         )}
       </div>
     </div>

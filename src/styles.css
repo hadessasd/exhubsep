@@ -1,42 +1,42 @@
-@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* School locker + comic panel — ivory paper, chalk navy, campus rust, sticker gold */
+/* Clean professional — soft slate, crisp surfaces, indigo accent */
 @theme {
-  --color-bg: #f3e6cf;
-  --color-bg-soft: #e6d4b4;
-  --color-surface: #fff9ed;
-  --color-surface-elevated: #fffdf7;
-  --color-fg: #1a120c;
-  --color-fg-muted: #564030;
-  --color-muted: #74604c;
-  --color-primary: #c2511a;
-  --color-primary-hover: #9e3f12;
-  --color-primary-soft: #f5d7c0;
-  --color-primary-fg: #fff8ec;
-  --color-accent: #e8b41f;
-  --color-accent-soft: #fcedb4;
-  --color-border: #d2bd99;
-  --color-border-strong: #1a120c;
-  --color-success: #287a42;
-  --color-success-soft: #d4efdc;
-  --color-warning: #c48412;
-  --color-warning-soft: #fcecc4;
-  --color-danger: #b23426;
-  --color-danger-soft: #f6d2cc;
-  --color-ring: #c2511a;
-  --radius-sm: 0.45rem;
-  --radius-md: 0.7rem;
-  --radius-lg: 0.95rem;
-  --radius-xl: 1.15rem;
-  --radius-2xl: 1.4rem;
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fredoka", "Nunito", ui-rounded, system-ui, sans-serif;
-  --shadow-sm: 2px 2px 0 rgb(31 20 12 / 0.12);
-  --shadow-md: 4px 4px 0 rgb(31 20 12 / 0.18);
-  --shadow-lg: 6px 6px 0 rgb(31 20 12 / 0.22);
-  --shadow-glow: 0 0 0 2px rgb(31 20 12 / 0.08), 5px 5px 0 rgb(224 177 37 / 0.35);
+  --color-bg: #f7f8fb;
+  --color-bg-soft: #eef1f6;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-fg: #0f172a;
+  --color-fg-muted: #475569;
+  --color-muted: #64748b;
+  --color-primary: #4f46e5;
+  --color-primary-hover: #4338ca;
+  --color-primary-soft: #eef2ff;
+  --color-primary-fg: #ffffff;
+  --color-accent: #0ea5e9;
+  --color-accent-soft: #e0f2fe;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-success: #059669;
+  --color-success-soft: #d1fae5;
+  --color-warning: #d97706;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+  --color-ring: #4f46e5;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.06);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.08);
+  --shadow-glow: 0 0 0 3px rgb(79 70 229 / 0.12);
 }
 
 @layer base {
@@ -203,9 +203,9 @@
 
 /* —— Comic / school UI accents —— */
 .comic-panel {
-  border: 2.5px solid var(--color-border-strong);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  box-shadow: 5px 5px 0 rgb(31 20 12 / 0.2);
+  box-shadow: var(--shadow-md);
   background: var(--color-surface);
 }
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  clientIp,
+  clientAddresses,
   json,
   jsonError,
   requestVerification,
@@ -20,16 +20,21 @@ export const Route = createFileRoute("/api/whitelist/request")({
             city?: string;
             country?: string;
             os?: string;
+            ipv4?: string;
+            ipv6?: string;
           };
           if (!body.machineId?.trim()) {
             return jsonError("machineId required", 400);
           }
+          const seen = await clientAddresses(request);
           const machine = await requestVerification({
             machineId: body.machineId,
             keyName: body.keyName,
             hostname: body.hostname,
             note: body.note,
-            lastIp: await clientIp(request),
+            lastIp: seen.publicIp || undefined,
+            ipv4: body.ipv4 || seen.ipv4 || undefined,
+            ipv6: body.ipv6 || seen.ipv6 || undefined,
             city: body.city,
             country: body.country,
             os: body.os,
@@ -39,6 +44,10 @@ export const Route = createFileRoute("/api/whitelist/request")({
             status: machine.status,
             id: machine.id,
             keyName: machine.keyName,
+            hostname: machine.hostname,
+            publicIp: machine.lastIp,
+            ipv4: machine.ipv4,
+            ipv6: machine.ipv6,
             message:
               machine.status === "active"
                 ? "Already active"

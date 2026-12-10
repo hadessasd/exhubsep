@@ -36,7 +36,63 @@ function VerifyPage() {
     status?: string;
     message?: string;
     ok?: boolean;
+    hostname?: string | null;
+    publicIp?: string | null;
+    ipv4?: string | null;
+    ipv6?: string | null;
   } | null>(null);
+
+  async function localAddresses(): Promise<{ ipv4?: string; ipv6?: string }> {
+    if (typeof RTCPeerConnection === "undefined") return {};
+    const v4 = new Set<string>();
+    const v6 = new Set<string>();
+    await new Promise<void>((resolve) => {
+      let pc: RTCPeerConnection;
+      const finish = () => {
+        try {
+          pc?.close();
+        } catch {
+          /* ignore */
+        }
+        resolve();
+      };
+      const timer = setTimeout(finish, 2500);
+      try {
+        pc = new RTCPeerConnection({
+          iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+        });
+      } catch {
+        clearTimeout(timer);
+        resolve();
+        return;
+      }
+      pc.createDataChannel("examhub");
+      pc.onicecandidate = (ev) => {
+        const line = ev.candidate?.candidate || "";
+        const found =
+          line.match(
+            /(?:\d{1,3}\.){3}\d{1,3}|[a-fA-F0-9:]{4,}/g,
+          ) || [];
+        for (const ip of found) {
+          if (ip === "0.0.0.0" || ip.endsWith(".local")) continue;
+          if (ip.includes(".")) v4.add(ip);
+          else if (ip.includes(":")) v6.add(ip);
+        }
+        if (!ev.candidate) {
+          clearTimeout(timer);
+          finish();
+        }
+      };
+      void pc
+        .createOffer()
+        .then((offer) => pc.setLocalDescription(offer))
+        .catch(() => {
+          clearTimeout(timer);
+          finish();
+        });
+    });
+    return { ipv4: [...v4][0], ipv6: [...v6][0] };
+  }
 
   async function requestAccess(e: React.FormEvent) {
     e.preventDefault();
@@ -47,6 +103,7 @@ function VerifyPage() {
     setBusy(true);
     setResult(null);
     try {
+      const local = await localAddresses();
       const res = await fetch("/api/whitelist/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -56,6 +113,8 @@ function VerifyPage() {
           hostname: hostname.trim() || undefined,
           note: note.trim() || undefined,
           os: typeof navigator !== "undefined" ? navigator.platform : undefined,
+          ipv4: local.ipv4,
+          ipv6: local.ipv6,
         }),
       });
       const data = await res.json();
@@ -64,6 +123,10 @@ function VerifyPage() {
         ok: true,
         status: data.status,
         message: data.message,
+        hostname: data.hostname || hostname.trim() || null,
+        publicIp: data.publicIp || null,
+        ipv4: data.ipv4 || local.ipv4 || null,
+        ipv6: data.ipv6 || local.ipv6 || null,
       });
       toast.success(data.message || "Request submitted");
     } catch (err) {
@@ -146,12 +209,16 @@ function VerifyPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="hn">Hostname (optional)</Label>
+                <Label htmlFor="hn">Computer hostname</Label>
                 <Input
                   id="hn"
                   value={hostname}
                   onChange={(e) => setHostname(e.target.value)}
+                  placeholder="e.g. MacBook-Pro.local"
                 />
+                <p className="text-[11px] text-muted">
+                  The browser cannot read the computer name. Type it so admin can match this application. IPv4 and IPv6 are collected with the request and the public IP is shown after you submit.
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="nt">Note (optional)</Label>
@@ -190,6 +257,14 @@ function VerifyPage() {
               >
                 <strong className="capitalize">{result.status || "unknown"}</strong>
                 {result.message ? ` — ${result.message}` : null}
+                {result.ok ? (
+                  <dl className="mt-2 grid gap-1 font-mono text-xs">
+                    <div>Hostname: {result.hostname || "—"}</div>
+                    <div>Public IP: {result.publicIp || "—"}</div>
+                    <div>IPv4: {result.ipv4 || "—"}</div>
+                    <div>IPv6: {result.ipv6 || "—"}</div>
+                  </dl>
+                ) : null}
               </div>
             ) : null}
           </CardContent>

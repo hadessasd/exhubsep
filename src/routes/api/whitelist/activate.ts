@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   authorizeByAuthKey,
+  clientAddresses,
   clientIp,
   json,
   jsonError,
@@ -48,6 +49,8 @@ export const Route = createFileRoute("/api/whitelist/activate")({
               "",
           ).trim();
           const os = String(body.os ?? "").trim() || null;
+          const ipv4 = String(body.ipv4 ?? body.ipV4 ?? "").trim() || null;
+          const ipv6 = String(body.ipv6 ?? body.ipV6 ?? "").trim() || null;
           const category = String(body.category ?? "").trim() || null;
           const productKey = String(
             body.productKey ?? body.product_key ?? "",
@@ -58,6 +61,7 @@ export const Route = createFileRoute("/api/whitelist/activate")({
           }
 
           const requestIp = await clientIp(request);
+          const seen = await clientAddresses(request);
           console.info(
             "[whitelist/activate] authorize",
             maskAuthKey(authKey),
@@ -74,6 +78,8 @@ export const Route = createFileRoute("/api/whitelist/activate")({
             approxLocation: approxLocation || null,
             requestIp: requestIp || null,
             os,
+            ipv4: ipv4 || seen.ipv4,
+            ipv6: ipv6 || seen.ipv6,
           });
 
           return json({
@@ -85,6 +91,10 @@ export const Route = createFileRoute("/api/whitelist/activate")({
             category: result.category,
             keyName: result.keyName,
             expiresAt: result.expiresAt,
+            hostname: hostname || null,
+            publicIp: seen.publicIp,
+            ipv4: ipv4 || seen.ipv4,
+            ipv6: ipv6 || seen.ipv6,
             message:
               "Authorized by auth key. Key remains active until revoked or expired. Use the same authKey on subsequent verify calls.",
           });
