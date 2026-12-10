@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80">
+  <rect width="200" height="80" fill="#ffffff"/>
+  <circle cx="34" cy="40" r="16" fill="#e11d48"/>
+  <text x="60" y="50" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#e11d48">canvas</text>
+</svg>
