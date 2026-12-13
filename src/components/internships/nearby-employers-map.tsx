@@ -1,39 +1,91 @@
-import { useEffect, useMemo, useState } from "react";
-import { Crosshair, ExternalLink, MapPin, Minus, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Crosshair, ExternalLink, Map as MapIcon, MapPin } from "lucide-react";
 import type { HostPlacementMatch } from "@/lib/data/internship-matcher";
 import { cn, formatUsd } from "@/lib/utils";
 
-const TILE_SIZE = 256;
-const SUBDOMAINS = ["a", "b", "c", "d"] as const;
-
-function latLngToWorldPx(lat: number, lng: number, zoom: number): { x: number; y: number } {
-  const scale = TILE_SIZE * Math.pow(2, zoom);
-  const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
-  const sinLat = Math.sin((clampedLat * Math.PI) / 180);
-  const x = ((lng + 180) / 360) * scale;
-  const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
-  return { x, y };
+/* Minimal typed surface for dynamically loaded Leaflet 1.9.4 */
+interface LeafletMap {
+  setView: (coords: [number, number], zoom: number, opts?: Record<string, unknown>) => void;
+  flyTo: (coords: [number, number], zoom: number, opts?: Record<string, unknown>) => void;
+  fitBounds: (bounds: [[number, number], [number, number]], opts?: Record<string, unknown>) => void;
+  invalidateSize: () => void;
+  remove: () => void;
+}
+interface LeafletLayerGroup {
+  addTo: (map: LeafletMap) => LeafletLayerGroup;
+  clearLayers: () => void;
+}
+interface LeafletMarker {
+  addTo: (group: LeafletLayerGroup) => LeafletMarker;
+  bindPopup: (html: string, opts?: Record<string, unknown>) => LeafletMarker;
+  openPopup: () => LeafletMarker;
+  on: (event: string, fn: () => void) => LeafletMarker;
+}
+interface LeafletStatic {
+  map: (el: HTMLElement, opts: Record<string, unknown>) => LeafletMap;
+  tileLayer: (url: string, opts: Record<string, unknown>) => {
+    addTo: (map: LeafletMap) => unknown;
+    on: (ev: string, fn: () => void) => unknown;
+  };
+  layerGroup: () => LeafletLayerGroup;
+  divIcon: (opts: Record<string, unknown>) => unknown;
+  marker: (coords: [number, number], opts?: Record<string, unknown>) => LeafletMarker;
 }
 
-/** Auto-compute ideal zoom (10..14) so user center + all matched nearby pins sit accurately inside the frame. */
-function computeBestZoom(
-  centerLat: number,
-  centerLng: number,
-  matches: HostPlacementMatch[],
-): number {
-  if (!matches.length) return 12;
-  let maxDLat = 0.015;
-  let maxDLng = 0.015;
-  for (const m of matches) {
-    maxDLat = Math.max(maxDLat, Math.abs(m.lat - centerLat));
-    maxDLng = Math.max(maxDLng, Math.abs(m.lng - centerLng));
+declare global {
+  interface Window {
+    L?: LeafletStatic;
   }
-  const span = Math.max(maxDLat * 1.4, maxDLng);
-  if (span < 0.025) return 14;
-  if (span < 0.055) return 13;
-  if (span < 0.12) return 12;
-  if (span < 0.25) return 11;
-  return 10;
+}
+
+let leafletPromise: Promise<LeafletStatic | null> | null = null;
+
+function loadLeaflet(): Promise<LeafletStatic | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (window.L) return Promise.resolve(window.L);
+  if (leafletPromise) return leafletPromise;
+
+  leafletPromise = new Promise((resolve) => {
+    const cssId = "examhub-leaflet-css";
+    if (!document.getElementById(cssId)) {
+      const link = document.createElement("link");
+      link.id = cssId;
+      link.rel = "stylesheet";
+      link.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";
+      document.head.appendChild(link);
+    }
+
+    const tryScript = (src: string, fallbackSrc?: string) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve(window.L || null);
+      s.onerror = () => {
+        if (fallbackSrc) {
+          tryScript(fallbackSrc);
+        } else {
+          leafletPromise = null;
+          resolve(null);
+        }
+      };
+      document.head.appendChild(s);
+    };
+
+    tryScript(
+      "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+      "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+    );
+  });
+
+  return leafletPromise;
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 export function NearbyEmployersMap({
@@ -53,241 +105,304 @@ export function NearbyEmployersMap({
   onSelect: (id: string) => void;
   loading?: boolean;
 }) {
-  const autoZoom = useMemo(
-    () => computeBestZoom(centerLat, centerLng, matches),
-    [centerLat, centerLng, matches],
-  );
-  const [zoom, setZoom] = useState<number>(autoZoom);
-  const [focusCoords, setFocusCoords] = useState<{ lat: number; lng: number }>({
-    lat: centerLat,
-    lng: centerLng,
-  });
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<LeafletMap | null>(null);
+  const layerRef = useRef<LeafletLayerGroup | null>(null);
+  const markerMapRef = useRef<Map<string, LeafletMarker>>(new Map());
 
-  useEffect(() => {
-    setZoom(autoZoom);
-    setFocusCoords({ lat: centerLat, lng: centerLng });
-  }, [autoZoom, centerLat, centerLng]);
-
-  const viewW = 860;
-  const viewH = 420;
-
-  const centerWorld = useMemo(
-    () => latLngToWorldPx(focusCoords.lat, focusCoords.lng, zoom),
-    [focusCoords.lat, focusCoords.lng, zoom],
-  );
-
-  // CartoDB Voyager @2x HD Retina vector-style raster tiles (razor-sharp streets & crisp labels)
-  const tiles = useMemo(() => {
-    const maxTile = Math.pow(2, zoom);
-    const centerTileX = Math.floor(centerWorld.x / TILE_SIZE);
-    const centerTileY = Math.floor(centerWorld.y / TILE_SIZE);
-    const list: Array<{ key: string; url: string; left: number; top: number }> = [];
-    for (let dx = -2; dx <= 2; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const tx = ((centerTileX + dx) % maxTile + maxTile) % maxTile;
-        const ty = centerTileY + dy;
-        if (ty < 0 || ty >= maxTile) continue;
-        const sub = SUBDOMAINS[Math.abs(tx + ty) % SUBDOMAINS.length];
-        const left = (centerTileX + dx) * TILE_SIZE - centerWorld.x + viewW / 2;
-        const top = ty * TILE_SIZE - centerWorld.y + viewH / 2;
-        list.push({
-          key: `${zoom}-${tx}-${ty}-${dx}`,
-          url: `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${tx}/${ty}@2x.png`,
-          left,
-          top,
-        });
-      }
-    }
-    return list;
-  }, [centerWorld, zoom]);
+  const [viewMode, setViewMode] = useState<"interactive" | "google">("interactive");
+  const [leafletFailed, setLeafletFailed] = useState(false);
+  const [mapReady, setMapReady] = useState(0);
 
   const selectedMatch =
     matches.find((m) => m.id === selectedId) || matches[0] || null;
 
-  const userPinPt = useMemo(() => {
-    const pt = latLngToWorldPx(centerLat, centerLng, zoom);
-    return {
-      x: pt.x - centerWorld.x + viewW / 2,
-      y: pt.y - centerWorld.y + viewH / 2,
-    };
-  }, [centerLat, centerLng, zoom, centerWorld]);
+  // Mount real interactive Leaflet map with CartoDB Voyager HD (@2x) + Esri fallback
+  useEffect(() => {
+    if (viewMode !== "interactive") return;
+    let cancelled = false;
 
-  const googleMapsUrl = selectedMatch
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-        `${selectedMatch.company} ${selectedMatch.hubCity}`,
-      )}`
-    : `https://www.google.com/maps/@${centerLat},${centerLng},${zoom}z`;
+    void loadLeaflet().then((L) => {
+      if (cancelled) return;
+      if (!L || !containerRef.current) {
+        setLeafletFailed(true);
+        return;
+      }
+
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+
+      const map = L.map(containerRef.current, {
+        center: [centerLat, centerLng],
+        zoom: 12,
+        zoomControl: true,
+        scrollWheelZoom: false,
+      });
+
+      const carto = L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        {
+          subdomains: "abcd",
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+        },
+      );
+      let switchedToFallback = false;
+      carto.on("tileerror", () => {
+        if (switchedToFallback) return;
+        switchedToFallback = true;
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+          { maxZoom: 18, attribution: "&copy; Esri" },
+        ).addTo(map);
+      });
+      carto.addTo(map);
+
+      const group = L.layerGroup().addTo(map);
+      mapRef.current = map;
+      layerRef.current = group;
+      setMapReady((n) => n + 1);
+
+      // Ensure crisp sizing after animation completes
+      window.setTimeout(() => map.invalidateSize(), 200);
+    });
+
+    return () => {
+      cancelled = true;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        layerRef.current = null;
+        markerMapRef.current.clear();
+      }
+    };
+  }, [viewMode]);
+
+  // Render exact user pin + nearby company markers & auto-fit bounds cleanly
+  useEffect(() => {
+    const L = window.L;
+    const map = mapRef.current;
+    const group = layerRef.current;
+    if (!L || !map || !group || viewMode !== "interactive") return;
+
+    group.clearLayers();
+    markerMapRef.current.clear();
+
+    // Blue radar pin for the user's exact ZIP / area
+    const userIcon = L.divIcon({
+      className: "",
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+      html: `<div style="position:relative;width:24px;height:24px;display:flex;align-items:center;justify-content:center;">
+        <span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(37,99,235,0.22);border:1px solid rgba(37,99,235,0.45);"></span>
+        <span style="position:relative;width:14px;height:14px;border-radius:9999px;background:#2563eb;border:2.5px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></span>
+      </div>`,
+    });
+    L.marker([centerLat, centerLng], { icon: userIcon })
+      .addTo(group)
+      .bindPopup(
+        `<div style="font-family:system-ui,sans-serif;font-size:12px;"><strong>Your Location</strong><br/>${escapeHtml(locationLabel)}</div>`,
+      );
+
+    // Numbered company markers
+    const points: Array<[number, number]> = [[centerLat, centerLng]];
+    matches.forEach((m, idx) => {
+      points.push([m.lat, m.lng]);
+      const isActive = selectedMatch?.id === m.id;
+      const bg = isActive ? "#0f172a" : "#ffffff";
+      const fg = isActive ? "#ffffff" : "#0f172a";
+      const border = isActive ? "#ffffff" : "#94a3b8";
+      const badgeBg = isActive ? "#ffffff" : "#0f172a";
+      const badgeFg = isActive ? "#0f172a" : "#ffffff";
+
+      const icon = L.divIcon({
+        className: "",
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+        html: `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9999px;background:${bg};color:${fg};border:2px solid ${border};box-shadow:0 3px 10px rgba(15,23,42,0.28);font-family:system-ui,sans-serif;font-size:12px;font-weight:800;cursor:pointer;transform:${isActive ? "scale(1.16)" : "scale(1)"};">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:9999px;background:${badgeBg};color:${badgeFg};">${idx + 1}</span>
+        </div>`,
+      });
+
+      const marker = L.marker([m.lat, m.lng], { icon })
+        .addTo(group)
+        .bindPopup(
+          `<div style="font-family:system-ui,sans-serif;min-width:170px;line-height:1.4;">
+            <div style="font-weight:700;font-size:13px;color:#0f172a;">${escapeHtml(m.company)}</div>
+            <div style="font-size:11px;color:#475569;margin-top:2px;">${escapeHtml(m.hubCity)}</div>
+            <div style="font-size:11px;font-weight:700;color:#047857;margin-top:4px;">$${m.hourlyUsd.toFixed(2)}/hr · ${formatUsd(m.fourWeekTotalUsd)} / 4 wks · ${m.distanceValue} ${m.distanceUnit}</div>
+          </div>`,
+        );
+
+      marker.on("click", () => onSelect(m.id));
+      markerMapRef.current.set(m.id, marker);
+    });
+
+    // Fit map cleanly around user pin + nearby matches (capped cleanly if remote hubs are far)
+    const nearbyPts = points.filter(
+      ([lat, lng]) =>
+        Math.abs(lat - centerLat) < 1.5 && Math.abs(lng - centerLng) < 1.5,
+    );
+    const fitPts = nearbyPts.length >= 2 ? nearbyPts : points;
+    if (fitPts.length >= 2) {
+      let minLat = fitPts[0]![0],
+        maxLat = fitPts[0]![0],
+        minLng = fitPts[0]![1],
+        maxLng = fitPts[0]![1];
+      for (const [lat, lng] of fitPts) {
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+      }
+      map.fitBounds(
+        [
+          [minLat, minLng],
+          [maxLat, maxLng],
+        ],
+        { padding: [46, 46], maxZoom: 14 },
+      );
+    } else {
+      map.setView([centerLat, centerLng], 12);
+    }
+  }, [centerLat, centerLng, locationLabel, matches, selectedMatch?.id, viewMode, onSelect, mapReady]);
+
+  function focusSelectedPin() {
+    const map = mapRef.current;
+    if (!map || !selectedMatch) return;
+    map.flyTo([selectedMatch.lat, selectedMatch.lng], 13, { duration: 0.65 });
+    const marker = markerMapRef.current.get(selectedMatch.id);
+    if (marker) marker.openPopup();
+  }
+
+  function recenterUserArea() {
+    const map = mapRef.current;
+    if (!map) return;
+    map.flyTo([centerLat, centerLng], 12, { duration: 0.6 });
+  }
+
+  const showGoogleEmbed = viewMode === "google" || leafletFailed;
+  const googleEmbedQuery = selectedMatch
+    ? `${selectedMatch.company} ${selectedMatch.hubCity}`
+    : locationLabel;
+  const googleEmbedSrc = `https://maps.google.com/maps?q=${encodeURIComponent(googleEmbedQuery)}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
+  const googleExternalUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(googleEmbedQuery)}`;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs">
-      {/* Crisp Executive Map Header */}
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      {/* Crisp Executive Map Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-surface px-4 py-2.5 text-xs">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white">
             <MapPin className="h-3 w-3" />
           </span>
           <span className="truncate font-semibold text-fg">{locationLabel}</span>
-          <span className="hidden font-mono text-[11px] text-muted sm:inline">
-            {centerLat.toFixed(4)}, {centerLng.toFixed(4)}
-          </span>
         </div>
-        <a
-          href={googleMapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center gap-1 font-semibold text-slate-700 hover:text-slate-950 hover:underline"
-        >
-          Open in Google Maps
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      </div>
 
-      {/* Sharp @2x HD Interactive Map Viewport */}
-      <div className="relative h-72 w-full overflow-hidden bg-[#f2efe9] select-none sm:h-[360px]">
-        <div
-          className="absolute left-1/2 top-1/2"
-          style={{
-            width: viewW,
-            height: viewH,
-            marginLeft: -viewW / 2,
-            marginTop: -viewH / 2,
-          }}
-        >
-          {/* 2x Retina HD Map Tiles (Crisp streets, zero blur) */}
-          <div className="pointer-events-none absolute inset-0">
-            {tiles.map((t) => (
-              <img
-                key={t.key}
-                src={t.url}
-                alt=""
-                width={TILE_SIZE}
-                height={TILE_SIZE}
-                draggable={false}
-                className="absolute max-w-none"
-                style={{
-                  left: t.left,
-                  top: t.top,
-                  width: TILE_SIZE,
-                  height: TILE_SIZE,
-                }}
-              />
-            ))}
-          </div>
-
-          {/* Exact User ZIP / Area Marker Pin */}
-          <div
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: userPinPt.x, top: userPinPt.y }}
-          >
-            <span className="absolute -inset-4 rounded-full bg-blue-600/15 ring-1 ring-blue-600/30" />
-            <span className="relative flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-blue-600 shadow-md" />
-            <span className="absolute left-1/2 top-5 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
-              Your Area
-            </span>
-          </div>
-
-          {/* Accurate Real Employer Markers */}
-          {matches.map((m, idx) => {
-            const pt = latLngToWorldPx(m.lat, m.lng, zoom);
-            const px = pt.x - centerWorld.x + viewW / 2;
-            const py = pt.y - centerWorld.y + viewH / 2;
-            const inFrame =
-              px >= 18 && px <= viewW - 18 && py >= 18 && py <= viewH - 18;
-            if (!inFrame) return null;
-            const active = selectedMatch?.id === m.id;
-            return (
+        <div className="flex items-center gap-2">
+          {!leafletFailed ? (
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold">
               <button
-                key={m.id}
                 type="button"
-                title={`${m.company} · ${m.distanceValue} ${m.distanceUnit} away`}
-                onClick={() => {
-                  onSelect(m.id);
-                  setFocusCoords({ lat: m.lat, lng: m.lng });
-                }}
-                style={{ left: px, top: py }}
+                onClick={() => setViewMode("interactive")}
                 className={cn(
-                  "absolute z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold shadow-md transition-all duration-200",
-                  active
-                    ? "z-30 scale-105 border-white bg-slate-950 text-white ring-2 ring-slate-900/25"
-                    : "border-slate-300 bg-white/95 text-slate-900 hover:border-slate-900 hover:bg-white",
+                  "rounded-md px-2 py-1 transition",
+                  viewMode === "interactive"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900",
                 )}
               >
-                <span
-                  className={cn(
-                    "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold",
-                    active ? "bg-white text-slate-950" : "bg-slate-900 text-white",
-                  )}
-                >
-                  {idx + 1}
-                </span>
-                <span className="hidden max-w-[125px] truncate sm:inline">
-                  {m.company}
-                </span>
+                Interactive Pins
               </button>
-            );
-          })}
-        </div>
+              <button
+                type="button"
+                onClick={() => setViewMode("google")}
+                className={cn(
+                  "rounded-md px-2 py-1 transition",
+                  viewMode === "google"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900",
+                )}
+              >
+                Google Maps
+              </button>
+            </div>
+          ) : null}
 
-        {/* Loading Overlay */}
+          <a
+            href={googleExternalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-slate-700 hover:text-slate-950 hover:underline"
+          >
+            <span className="hidden sm:inline">Open Maps</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+
+      {/* Map Viewport */}
+      <div className="relative h-72 w-full bg-slate-100 sm:h-[380px]">
+        {showGoogleEmbed ? (
+          <iframe
+            title={`Map of ${googleEmbedQuery}`}
+            src={googleEmbedSrc}
+            className="h-full w-full border-0"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        ) : (
+          <div ref={containerRef} className="z-0 h-full w-full" />
+        )}
+
         {loading ? (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-white/75 backdrop-blur-[1px]">
+          <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center bg-white/70 backdrop-blur-[1px]">
             <span className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-800 shadow-sm">
-              Scanning verified nearby offices…
+              Searching verified offices near {locationLabel}…
             </span>
           </div>
         ) : null}
 
-        {/* Crisp Zoom + Re-center Controls */}
-        <div className="absolute right-3 top-3 z-30 flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white/95 shadow-sm">
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => setZoom((z) => Math.min(15, z + 1))}
-            className="flex h-8 w-8 items-center justify-center text-slate-700 hover:bg-slate-100"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={() => setZoom((z) => Math.max(9, z - 1))}
-            className="flex h-8 w-8 items-center justify-center border-t border-slate-200 text-slate-700 hover:bg-slate-100"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Re-center on your area"
-            onClick={() => {
-              setFocusCoords({ lat: centerLat, lng: centerLng });
-              setZoom(autoZoom);
-            }}
-            className="flex h-8 w-8 items-center justify-center border-t border-slate-200 text-slate-700 hover:bg-slate-100"
-          >
-            <Crosshair className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {/* Quick Focus Controls on Interactive Mode */}
+        {!showGoogleEmbed ? (
+          <div className="absolute right-3 top-3 z-[400] flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={recenterUserArea}
+              title="Center on your location"
+              className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
+            >
+              <Crosshair className="h-3.5 w-3.5 text-blue-600" />
+              My Area
+            </button>
+            {selectedMatch ? (
+              <button
+                type="button"
+                onClick={focusSelectedPin}
+                title="Fly to selected company"
+                className="flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-slate-800"
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                Focus #{matches.findIndex((m) => m.id === selectedMatch.id) + 1}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
-        {/* Selected Employer Detail Card */}
-        {selectedMatch ? (
-          <div className="absolute bottom-3 left-3 z-30 max-w-[82%] rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-xs">
-            <div className="flex items-center gap-2">
-              <p className="truncate font-bold text-slate-950">
-                {selectedMatch.company}
-              </p>
-              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                {selectedMatch.distanceValue} {selectedMatch.distanceUnit}
-              </span>
-            </div>
-            <p className="mt-0.5 truncate text-[11px] text-slate-600">
-              {selectedMatch.hubCity} · ${selectedMatch.hourlyUsd.toFixed(2)}/hr ({formatUsd(selectedMatch.fourWeekTotalUsd)} / 4 wks)
+        {/* Selected Company Floating Summary */}
+        {selectedMatch && !showGoogleEmbed ? (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-[400] max-w-[82%] rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs shadow-md backdrop-blur-xs">
+            <p className="truncate font-bold text-slate-950">
+              {selectedMatch.company}
+            </p>
+            <p className="truncate text-[11px] text-slate-600">
+              {selectedMatch.hubCity} · {selectedMatch.distanceValue}{" "}
+              {selectedMatch.distanceUnit} · ${selectedMatch.hourlyUsd.toFixed(2)}/hr
             </p>
           </div>
         ) : null}
-
-        <div className="absolute bottom-1 right-2 z-20 rounded bg-white/85 px-1.5 py-0.5 text-[9px] text-slate-500">
-          © OpenStreetMap · © CARTO
-        </div>
       </div>
     </div>
   );

@@ -145,12 +145,13 @@ function InternshipsPage() {
   // CV & Resume Enhancer ($0 Free) is auto-selected by default
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>(["resume"]);
 
+  // Reset region & resolved ZIP ONLY when the customer switches country
   useEffect(() => {
-    if (!country.regions.includes(region)) {
-      setRegion(country.regions[0] || "");
-    }
+    setRegion((prev) =>
+      country.regions.includes(prev) ? prev : country.regions[0] || "",
+    );
     setResolvedLoc(null);
-  }, [country, region]);
+  }, [country]);
 
   // Live postal / ZIP lookup popup as the user types (completely optional)
   useEffect(() => {
@@ -175,12 +176,12 @@ function InternshipsPage() {
       } else {
         setResolvedLoc(null);
       }
-    }, 320);
+    }, 300);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [countryId, postalCode, country.regions, region]);
+  }, [countryId, postalCode, country.regions]);
 
   const mapCenter = useMemo(
     () => getLocationCenter(countryId, region, resolvedLoc),
@@ -426,7 +427,10 @@ function InternshipsPage() {
                   </Label>
                   <select
                     value={region}
-                    onChange={(e) => setRegion(e.target.value)}
+                    onChange={(e) => {
+                      setRegion(e.target.value);
+                      if (!postalCode.trim()) setResolvedLoc(null);
+                    }}
                     className="flex h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
                   >
                     {country.regions.map((r) => (
