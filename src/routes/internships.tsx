@@ -23,6 +23,7 @@ import {
 } from "@/lib/data/catalog";
 import {
   SUPPORTED_INTERNSHIP_COUNTRIES,
+  getImmediateNearbyMatches,
   getLocationCenter,
   lookupPostalLocation,
   searchLiveNearbyEmployers,
@@ -137,10 +138,22 @@ function InternshipsPage() {
   const [resolvedLoc, setResolvedLoc] = useState<ResolvedPostalLocation | null>(null);
   const [searchingLoc, setSearchingLoc] = useState(false);
 
-  // Live nearby employer search state for Step 2
-  const [matches, setMatches] = useState<HostPlacementMatch[]>([]);
+  // Instant synchronous matches (zero empty/null flash) + live Photon OSM boost
+  const immediateMatches = useMemo(
+    () =>
+      getImmediateNearbyMatches({
+        countryId,
+        region,
+        fieldId,
+        resolvedLocation: resolvedLoc,
+      }),
+    [countryId, region, fieldId, resolvedLoc],
+  );
+  const [liveMatches, setLiveMatches] = useState<HostPlacementMatch[] | null>(null);
   const [loadingMatches, setLoadingMatches] = useState(false);
   const [selectedHostId, setSelectedHostId] = useState<string>("");
+
+  const matches = liveMatches && liveMatches.length > 0 ? liveMatches : immediateMatches;
 
   // CV & Resume Enhancer ($0 Free) is auto-selected by default
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>(["resume"]);
@@ -188,7 +201,12 @@ function InternshipsPage() {
     [countryId, region, resolvedLoc],
   );
 
-  // Fetch literal nearby places whenever entering Step 2 or changing location/field while on Step 2
+  // Reset live boost whenever location or field changes so immediateMatches show right away
+  useEffect(() => {
+    setLiveMatches(null);
+  }, [countryId, region, postalCode, fieldId, resolvedLoc]);
+
+  // Fetch live Photon OSM local offices when entering Step 2
   useEffect(() => {
     if (step !== 2) return;
     let cancelled = false;
@@ -202,7 +220,7 @@ function InternshipsPage() {
     })
       .then((list) => {
         if (cancelled) return;
-        setMatches(list);
+        setLiveMatches(list);
         setSelectedHostId((prev) =>
           list.some((m) => m.id === prev) ? prev : list[0]?.id || "",
         );
@@ -305,7 +323,7 @@ function InternshipsPage() {
 
   return (
     <Shell isAdmin={isAdmin}>
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto w-full max-w-4xl overflow-x-hidden px-3.5 py-6 sm:px-6 sm:py-10">
         {/* Refined Monochrome Executive Header */}
         <div className="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-7">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-fg-muted">
@@ -576,28 +594,28 @@ function InternshipsPage() {
                       <Clock className="h-3 w-3" />8 hrs/day · 5 days/week
                     </span>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2.5">
-                    <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                  <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-2.5">
+                    <div className="min-w-0 rounded-xl bg-white/5 p-2.5 sm:p-3">
+                      <p className="truncate text-[10px] uppercase tracking-wider text-slate-400">
                         Hourly Pay
                       </p>
-                      <p className="mt-0.5 font-display text-lg font-bold sm:text-xl">
+                      <p className="mt-0.5 whitespace-nowrap font-display text-sm font-bold sm:text-xl">
                         ${activeHost.hourlyUsd.toFixed(2)}/hr
                       </p>
                     </div>
-                    <div className="rounded-xl border border-white/15 bg-white/10 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-300">
-                        4 Weeks (160h)
+                    <div className="min-w-0 rounded-xl border border-white/15 bg-white/10 p-2.5 sm:p-3">
+                      <p className="truncate text-[10px] uppercase tracking-wider text-slate-300">
+                        4 Wks (160h)
                       </p>
-                      <p className="mt-0.5 font-display text-lg font-bold text-white sm:text-xl">
+                      <p className="mt-0.5 whitespace-nowrap font-display text-sm font-bold text-white sm:text-xl">
                         {formatUsd(activeHost.fourWeekTotalUsd)}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-400">
-                        8 Weeks (320h)
+                    <div className="min-w-0 rounded-xl bg-white/5 p-2.5 sm:p-3">
+                      <p className="truncate text-[10px] uppercase tracking-wider text-slate-400">
+                        8 Wks (320h)
                       </p>
-                      <p className="mt-0.5 font-display text-lg font-bold sm:text-xl">
+                      <p className="mt-0.5 whitespace-nowrap font-display text-sm font-bold sm:text-xl">
                         {formatUsd(activeHost.eightWeekTotalUsd)}
                       </p>
                     </div>
@@ -675,15 +693,20 @@ function InternshipsPage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-                <Button type="button" variant="outline" onClick={() => goToStep(1)}>
+              <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-[44px] w-full sm:w-auto"
+                  onClick={() => goToStep(1)}
+                >
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
                 <Button
                   type="button"
                   size="lg"
-                  className="bg-slate-900 text-white hover:bg-slate-800"
+                  className="min-h-[44px] w-full bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
                   onClick={() => goToStep(3)}
                 >
                   Continue to CV &amp; Upgrades
@@ -735,14 +758,14 @@ function InternshipsPage() {
                         : "border-border bg-surface hover:border-slate-400",
                     )}
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex items-start gap-3">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
                           <Award className="h-5 w-5" />
                         </span>
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-display text-base font-bold text-fg">
+                            <span className="font-display text-sm font-bold text-fg sm:text-base">
                               {topAddon.label}
                             </span>
                             <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
@@ -754,7 +777,7 @@ function InternshipsPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-2">
+                      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                         <span className="font-display text-sm font-bold text-emerald-700">
                           $0 Free
                         </span>
@@ -840,15 +863,20 @@ function InternshipsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-                <Button type="button" variant="outline" onClick={() => goToStep(2)}>
+              <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-[44px] w-full sm:w-auto"
+                  onClick={() => goToStep(2)}
+                >
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
                 <Button
                   type="button"
                   size="lg"
-                  className="bg-slate-900 text-white hover:bg-slate-800"
+                  className="min-h-[44px] w-full bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
                   onClick={() => goToStep(4)}
                 >
                   Continue to Sign &amp; Pay ({formatUsd(totalPriceUsd)})

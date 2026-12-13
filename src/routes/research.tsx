@@ -134,7 +134,7 @@ function ResearchPage() {
 
   return (
     <Shell isAdmin={isAdmin}>
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto w-full max-w-4xl overflow-x-hidden px-3.5 py-6 sm:px-6 sm:py-10">
         {/* Refined Monochrome Executive Header */}
         <div className="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-7">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-fg-muted">
@@ -350,15 +350,20 @@ function ResearchPage() {
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-                  <Button type="button" variant="outline" onClick={() => goToStep(1)}>
+                <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-[44px] w-full sm:w-auto"
+                    onClick={() => goToStep(1)}
+                  >
                     <ArrowLeft className="h-4 w-4" />
                     Back
                   </Button>
                   <Button
                     type="button"
                     size="lg"
-                    className="bg-slate-900 text-white hover:bg-slate-800"
+                    className="min-h-[44px] w-full bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
                     onClick={() => goToStep(3)}
                   >
                     Continue to Verification &amp; Boosters
@@ -514,15 +519,20 @@ function ResearchPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-                  <Button type="button" variant="outline" onClick={() => goToStep(2)}>
+                <div className="flex flex-col-reverse gap-2.5 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-[44px] w-full sm:w-auto"
+                    onClick={() => goToStep(2)}
+                  >
                     <ArrowLeft className="h-4 w-4" />
                     Back
                   </Button>
                   <Button
                     type="button"
                     size="lg"
-                    className="bg-slate-900 text-white hover:bg-slate-800"
+                    className="min-h-[44px] w-full bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
                     onClick={() => goToStep(4)}
                   >
                     Continue to Sign &amp; Pay ({formatUsd(totalPriceUsd)})

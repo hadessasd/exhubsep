@@ -304,6 +304,24 @@ const VERIFIED_OFFICES: readonly VerifiedOffice[] = [
   { company: "Lockheed Martin HQ", address: "6801 Rockledge Dr, Bethesda, MD", countryId: "us", region: "Maryland", lat: 39.0297, lng: -77.1408, fields: ["mechanical", "electrical", "cybersecurity", "software-engineering"], baseHourly: 59.5, badge: "Verified Office" },
   { company: "Google Midtown Atlanta", address: "1105 W Peachtree St NW, Atlanta, GA", countryId: "us", region: "Georgia", lat: 33.7852, lng: -84.3879, fields: ["software-engineering", "data-science", "marketing", "product-management", "design"], baseHourly: 61.0, badge: "Verified Office" },
   { company: "Cisco RTP Campus", address: "7025 Kit Creek Rd, Morrisville, NC", countryId: "us", region: "North Carolina", lat: 35.8758, lng: -78.8752, fields: ["software-engineering", "cybersecurity", "electrical", "mechanical"], baseHourly: 59.0, badge: "Verified Office" },
+  { company: "Bank of America HQ", address: "100 N Tryon St, Charlotte, NC", countryId: "us", region: "North Carolina", lat: 35.2271, lng: -80.8431, fields: ["finance", "software-engineering", "consulting", "cybersecurity"], baseHourly: 60.0, badge: "Verified Office" },
+  { company: "Comcast Technology Center", address: "1800 Arch St, Philadelphia, PA", countryId: "us", region: "Pennsylvania", lat: 39.9550, lng: -75.1696, fields: ["software-engineering", "media", "marketing", "product-management", "design"], baseHourly: 60.5, badge: "Verified Office" },
+  { company: "Google Pittsburgh", address: "6425 Penn Ave, Pittsburgh, PA", countryId: "us", region: "Pennsylvania", lat: 40.4567, lng: -79.9158, fields: ["software-engineering", "ai-research", "data-science", "mechanical"], baseHourly: 62.0, badge: "Verified Office" },
+  { company: "Google Boulder / Denver", address: "2930 Pearl St, Boulder, CO", countryId: "us", region: "Colorado", lat: 40.0218, lng: -105.2535, fields: ["software-engineering", "ai-research", "data-science", "product-management"], baseHourly: 61.5, badge: "Verified Office" },
+  { company: "Palantir Denver HQ", address: "1200 17th St, Denver, CO", countryId: "us", region: "Colorado", lat: 39.7495, lng: -104.9963, fields: ["software-engineering", "ai-research", "data-science", "cybersecurity"], baseHourly: 65.0, badge: "Verified Office" },
+  { company: "Intel Ocotillo Campus", address: "4500 S Dobson Rd, Chandler, AZ", countryId: "us", region: "Arizona", lat: 33.2412, lng: -111.8768, fields: ["electrical", "mechanical", "software-engineering", "ai-research"], baseHourly: 60.0, badge: "Verified Office" },
+  { company: "American Express Phoenix", address: "18850 N 56th St, Phoenix, AZ", countryId: "us", region: "Arizona", lat: 33.6574, lng: -111.9612, fields: ["finance", "software-engineering", "data-science", "marketing"], baseHourly: 59.0, badge: "Verified Office" },
+  { company: "J.P. Morgan Columbus Tech", address: "1111 Polaris Pkwy, Columbus, OH", countryId: "us", region: "Ohio", lat: 40.1456, lng: -82.9896, fields: ["finance", "software-engineering", "cybersecurity", "data-science"], baseHourly: 59.5, badge: "Verified Office" },
+  { company: "Ford / Tech Hub Detroit", address: "1500 Michigan Ave, Detroit, MI", countryId: "us", region: "Michigan", lat: 42.3316, lng: -83.0658, fields: ["mechanical", "electrical", "software-engineering", "ai-research"], baseHourly: 59.5, badge: "Verified Office" },
+  { company: "Target / Tech Plaza Minneapolis", address: "1000 Nicollet Mall, Minneapolis, MN", countryId: "us", region: "Minnesota", lat: 44.9735, lng: -93.2747, fields: ["software-engineering", "data-science", "marketing", "design", "finance"], baseHourly: 59.0, badge: "Verified Office" },
+  { company: "Nike / Intel Portland", address: "One Bowerman Dr, Beaverton, OR", countryId: "us", region: "Oregon", lat: 45.5093, lng: -122.8266, fields: ["design", "marketing", "software-engineering", "electrical", "mechanical"], baseHourly: 60.0, badge: "Verified Office" },
+  { company: "Goldman Sachs Salt Lake City", address: "222 S Main St, Salt Lake City, UT", countryId: "us", region: "Utah", lat: 40.7644, lng: -111.8911, fields: ["finance", "software-engineering", "data-science", "consulting"], baseHourly: 61.0, badge: "Verified Office" },
+  { company: "Amazon Nashville Center", address: "1010 Church St, Nashville, TN", countryId: "us", region: "Tennessee", lat: 36.1604, lng: -86.7878, fields: ["software-engineering", "product-management", "healthcare", "finance"], baseHourly: 59.5, badge: "Verified Office" },
+  { company: "J.P. Morgan Houston", address: "600 Travis St, Houston, TX", countryId: "us", region: "Texas", lat: 29.7604, lng: -95.3636, fields: ["finance", "consulting", "mechanical", "electrical", "software-engineering"], baseHourly: 61.0, badge: "Verified Office" },
+  { company: "Deloitte Tampa", address: "201 N Franklin St, Tampa, FL", countryId: "us", region: "Florida", lat: 27.9465, lng: -82.4590, fields: ["consulting", "cybersecurity", "finance", "healthcare"], baseHourly: 58.5, badge: "Verified Office" },
+  { company: "Eli Lilly HQ", address: "893 Delaware St, Indianapolis, IN", countryId: "us", region: "Indiana", lat: 39.7544, lng: -86.1536, fields: ["biotech", "healthcare", "data-science", "software-engineering"], baseHourly: 60.0, badge: "Verified Office" },
+  { company: "Deloitte New Jersey", address: "100 Kimball Dr, Parsippany, NJ", countryId: "us", region: "New Jersey", lat: 40.8682, lng: -74.4079, fields: ["consulting", "finance", "cybersecurity", "law", "biotech"], baseHourly: 60.5, badge: "Verified Office" },
+  { company: "Bridgewater / Finance Hub CT", address: "1 Glendinning Pl, Westport, CT", countryId: "us", region: "Connecticut", lat: 41.1610, lng: -73.3728, fields: ["finance", "data-science", "software-engineering", "consulting"], baseHourly: 65.0, badge: "Verified Office" },
 
   // Canada (Toronto, Vancouver, Montreal, Calgary)
   { company: "Shopify Toronto", address: "620 King St W, Toronto, ON", countryId: "ca", region: "Ontario", lat: 43.6448, lng: -79.4011, fields: ["software-engineering", "product-management", "design", "data-science", "marketing"], baseHourly: 60.0, badge: "Verified Office" },
@@ -335,6 +353,14 @@ const VERIFIED_OFFICES: readonly VerifiedOffice[] = [
   { company: "ARM Holdings HQ", address: "110 Fulbourn Rd, Cambridge, UK", countryId: "uk", region: "East of England (Cambridge)", lat: 52.1823, lng: 0.1811, fields: ["electrical", "software-engineering", "mechanical", "ai-research"], baseHourly: 62.0, badge: "Verified Office" },
   { company: "BBC & Sky MediaCityUK", address: "Quay House, Salford, Manchester", countryId: "uk", region: "North West England (Manchester)", lat: 53.4722, lng: -2.2988, fields: ["media", "marketing", "design", "software-engineering", "product-management"], baseHourly: 58.5, badge: "Verified Office" },
   { company: "J.P. Morgan Tech Centre", address: "277 Argyle St, Glasgow, Scotland", countryId: "uk", region: "Scotland (Edinburgh / Glasgow)", lat: 55.8588, lng: -4.2602, fields: ["software-engineering", "finance", "cybersecurity", "data-science"], baseHourly: 59.5, badge: "Verified Office" },
+  { company: "Goldman Sachs Birmingham", address: "One Centenary Way, Birmingham, UK", countryId: "uk", region: "West Midlands (Birmingham)", lat: 52.4793, lng: -1.9082, fields: ["finance", "software-engineering", "data-science", "consulting"], baseHourly: 60.0, badge: "Verified Office" },
+  { company: "Deloitte Bristol", address: "3 Rivergate, Temple Quay, Bristol, UK", countryId: "uk", region: "South West England (Bristol)", lat: 51.4505, lng: -2.5835, fields: ["consulting", "finance", "software-engineering", "mechanical"], baseHourly: 58.5, badge: "Verified Office" },
+  { company: "Channel 4 / PwC Leeds", address: "Central Square, Leeds, UK", countryId: "uk", region: "Yorkshire and the Humber (Leeds)", lat: 53.7967, lng: -1.5529, fields: ["media", "consulting", "finance", "marketing", "software-engineering"], baseHourly: 58.0, badge: "Verified Office" },
+  { company: "Deloitte Cardiff", address: "5 Callaghan Sq, Cardiff, Wales", countryId: "uk", region: "Wales (Cardiff)", lat: 51.4748, lng: -3.1782, fields: ["consulting", "cybersecurity", "software-engineering", "finance"], baseHourly: 57.5, badge: "Verified Office" },
+  { company: "PwC Belfast Tech Hub", address: "Merchant Square, Belfast, UK", countryId: "uk", region: "Northern Ireland (Belfast)", lat: 54.5964, lng: -5.9288, fields: ["cybersecurity", "software-engineering", "consulting", "finance"], baseHourly: 57.5, badge: "Verified Office" },
+  { company: "Shopify Ottawa", address: "150 Elgin St, Ottawa, ON", countryId: "ca", region: "Ontario", lat: 45.4201, lng: -75.6929, fields: ["software-engineering", "product-management", "design", "data-science"], baseHourly: 59.5, badge: "Verified Office" },
+  { company: "Deloitte Adelaide", address: "11 Waymouth St, Adelaide, SA", countryId: "au", region: "South Australia", lat: -34.9255, lng: 138.5993, fields: ["consulting", "cybersecurity", "finance", "software-engineering"], baseHourly: 58.0, badge: "Verified Office" },
+  { company: "Accenture Canberra", address: "21 Marcus Clarke St, Canberra, ACT", countryId: "au", region: "Australian Capital Territory", lat: -35.2797, lng: 149.1264, fields: ["cybersecurity", "consulting", "software-engineering", "law"], baseHourly: 58.5, badge: "Verified Office" },
 ];
 
 const JUNK_PLACE_RE =
@@ -493,12 +519,11 @@ function toPlacementMatch(input: {
   );
   const h = deterministicHash(`${input.company}|${input.fieldId}|${input.region}`);
   const base = input.baseHourlyHint ?? 57.5 + (h % 12) * 0.85;
-  const hourlyUsd = Math.max(
-    57.0,
-    Number((base * country.wageMultiplier).toFixed(2)),
-  );
-  const fourWeekTotalUsd = Math.round(hourlyUsd * 8 * 5 * 4);
-  const eightWeekTotalUsd = Math.round(hourlyUsd * 8 * 5 * 8);
+  // Clean $0.50 increments starting at $57.00/hr so daily/weekly/4-wk/8-wk math is always exact
+  const rawHourly = Math.max(57.0, base * country.wageMultiplier);
+  const hourlyUsd = Math.round(rawHourly * 2) / 2;
+  const fourWeekTotalUsd = Math.round(hourlyUsd * 160);
+  const eightWeekTotalUsd = fourWeekTotalUsd * 2;
   const matchScore = Math.max(85, Math.min(99, 98 - Math.floor(dist / 12)));
 
   return {
@@ -508,7 +533,7 @@ function toPlacementMatch(input: {
     region: input.region,
     countryId: input.countryId,
     roleTitle,
-    workMode: dist <= 18 ? "On-site" : dist <= 60 ? "Hybrid" : "Hybrid / Remote",
+    workMode: dist <= 25 ? "On-site" : dist <= 65 ? "Hybrid" : "Hybrid / Remote",
     distanceValue: dist,
     distanceUnit: country.distanceUnit,
     lat: input.lat,
@@ -525,10 +550,64 @@ function toPlacementMatch(input: {
 }
 
 /**
+ * Synchronous instant nearby matches so Step 2 & Step 4 NEVER have null/stale/empty values.
+ */
+export function getImmediateNearbyMatches(input: {
+  countryId: SupportedCountryId;
+  region: string;
+  fieldId: string;
+  resolvedLocation: ResolvedPostalLocation | null;
+}): HostPlacementMatch[] {
+  const center = getLocationCenter(
+    input.countryId,
+    input.region,
+    input.resolvedLocation,
+  );
+  const country =
+    SUPPORTED_INTERNSHIP_COUNTRIES.find((c) => c.id === input.countryId) ||
+    SUPPORTED_INTERNSHIP_COUNTRIES[0]!;
+
+  const ranked = VERIFIED_OFFICES.filter((o) => o.countryId === input.countryId)
+    .map((o) => {
+      const dist = haversineDistance(
+        center.lat,
+        center.lng,
+        o.lat,
+        o.lng,
+        country.distanceUnit,
+      );
+      const exactField = o.fields.includes(input.fieldId);
+      const nearbyScore = dist <= 50 ? dist : 60 + dist * 0.4;
+      return { office: o, dist, rank: (exactField ? 0 : 90) + nearbyScore };
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 5);
+
+  return ranked
+    .map((item) =>
+      toPlacementMatch({
+        id: `verified-${item.office.company.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        company: item.office.company,
+        addressLabel: item.office.address,
+        region: item.office.region,
+        countryId: input.countryId,
+        fieldId: input.fieldId,
+        lat: item.office.lat,
+        lng: item.office.lng,
+        userLat: center.lat,
+        userLng: center.lng,
+        badge: item.dist <= 50 ? "Verified Nearby" : "Hybrid Partner Hub",
+        liveNearby: item.dist <= 50,
+        baseHourlyHint: item.office.baseHourly,
+      }),
+    )
+    .sort((a, b) => a.distanceValue - b.distanceValue);
+}
+
+/**
  * Accurate nearby employer search:
- * 1. Scores verified corporate offices in the selected country by real Haversine distance + exact work field.
- * 2. Augments with live Photon OSM office query bounded strictly around the user's real (lat, lng).
- * 3. Returns 5-6 closest verified employers with real street coordinates for the interactive Leaflet map.
+ * Starts from verified corporate offices sorted by real Haversine distance, then augments
+ * with live Photon OSM strictly-tagged office lookup around the user's real (lat, lng).
  */
 export async function searchLiveNearbyEmployers(input: {
   countryId: SupportedCountryId;
@@ -542,55 +621,8 @@ export async function searchLiveNearbyEmployers(input: {
     input.region,
     input.resolvedLocation,
   );
-  const country =
-    SUPPORTED_INTERNSHIP_COUNTRIES.find((c) => c.id === input.countryId) ||
-    SUPPORTED_INTERNSHIP_COUNTRIES[0]!;
-
-  const results: HostPlacementMatch[] = [];
-  const seenNames = new Set<string>();
-
-  // 1. Verified corporate offices in this country sorted by true Haversine proximity + field relevance
-  const countryOffices = VERIFIED_OFFICES.filter(
-    (o) => o.countryId === input.countryId,
-  )
-    .map((o) => {
-      const dist = haversineDistance(
-        center.lat,
-        center.lng,
-        o.lat,
-        o.lng,
-        country.distanceUnit,
-      );
-      const exactField = o.fields.includes(input.fieldId);
-      const nearbyBoost = dist <= 45 ? 0 : dist;
-      return { office: o, dist, exactField, rank: (exactField ? 0 : 120) + nearbyBoost + dist * 0.25 };
-    })
-    .sort((a, b) => a.rank - b.rank);
-
-  for (const item of countryOffices) {
-    if (results.length >= 4 && item.dist > 60) break;
-    if (results.length >= 5) break;
-    const key = item.office.company.toLowerCase();
-    if (seenNames.has(key)) continue;
-    seenNames.add(key);
-    results.push(
-      toPlacementMatch({
-        id: `verified-${key.replace(/[^a-z0-9]+/g, "-")}`,
-        company: item.office.company,
-        addressLabel: item.office.address,
-        region: item.office.region,
-        countryId: input.countryId,
-        fieldId: input.fieldId,
-        lat: item.office.lat,
-        lng: item.office.lng,
-        userLat: center.lat,
-        userLng: center.lng,
-        badge: item.dist <= 45 ? "Verified Nearby" : "Regional Partner",
-        liveNearby: item.dist <= 45,
-        baseHourlyHint: item.office.baseHourly,
-      }),
-    );
-  }
+  const results = getImmediateNearbyMatches(input);
+  const seenNames = new Set(results.map((r) => r.company.toLowerCase()));
 
   // 2. Live Photon OSM strictly-tagged office lookup within ~12 miles of user's real ZIP/city
   try {
