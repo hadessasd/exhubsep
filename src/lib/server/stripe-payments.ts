@@ -252,7 +252,15 @@ export type StripeSessionLike = {
   currency?: string | null;
   client_reference_id?: string | null;
   payment_intent?: string | { id?: string; latest_charge?: string | { id?: string; receipt_url?: string | null } | null } | null;
-  customer_details?: { email?: string | null } | null;
+  customer_details?: {
+    email?: string | null;
+    name?: string | null;
+    address?: {
+      country?: string | null;
+      state?: string | null;
+      city?: string | null;
+    } | null;
+  } | null;
   customer_email?: string | null;
   metadata?: Record<string, string> | null;
   mode?: string | null;
@@ -758,6 +766,17 @@ export async function ensurePaymentFromStripeApi(
 
   const amount = session.amount_total ?? existing?.amountCents ?? 0;
   const resolved = resolveProductFromStripeSession(session, existing?.productKey);
+  const weekly = isWeeklyProctorCheckout({
+    productKey: resolved.productKey,
+    amountCents: session.amount_subtotal ?? amount,
+    mode: session.mode,
+  });
+  const finalProductKey = weekly
+    ? "proctor-universal-proctor-bypass"
+    : resolved.productKey;
+  const finalProductLabel = weekly
+    ? "Universal Proctor Weekly (HiddenMac)"
+    : resolved.productLabel ?? existing?.productLabel ?? null;
 
   const subscriptionId =
     typeof session.subscription === "string"
@@ -799,8 +818,8 @@ export async function ensurePaymentFromStripeApi(
     receiptUrl,
     amountCents: amount,
     currency: session.currency ?? "usd",
-    productKey: resolved.productKey,
-    productLabel: resolved.productLabel ?? existing?.productLabel ?? null,
+    productKey: finalProductKey,
+    productLabel: finalProductLabel,
     customerEmail:
       session.customer_details?.email ||
       session.customer_email ||
@@ -817,19 +836,25 @@ export async function ensurePaymentFromStripeApi(
     },
   });
   verifiedSessionCache.set(session.id, Date.now() + 2 * 60 * 1000);
-  if (resolved.saleId) {
-    await attachSalePayment({
-      saleId: resolved.saleId,
-      sessionId: session.id,
-      paymentIntent: payment.paymentIntent,
-      chargeId,
-      stripeInvoiceId: invoiceId,
-      subscriptionId,
-      customerId,
-      customerEmail: payment.customerEmail,
-      amountCents: amount,
-    });
-  }
+  await attachSalePayment({
+    saleId: resolved.saleId,
+    sessionId: session.id,
+    productKey: finalProductKey,
+    productName: finalProductLabel || finalProductKey,
+    paymentIntent: payment.paymentIntent,
+    chargeId,
+    stripeInvoiceId: invoiceId,
+    subscriptionId,
+    customerId,
+    customerEmail: payment.customerEmail,
+    customerName: session.customer_details?.name ?? null,
+    geoCountry: session.customer_details?.address?.country ?? null,
+    geoRegion: session.customer_details?.address?.state ?? null,
+    geoCity: session.customer_details?.address?.city ?? null,
+    currency: session.currency ?? "usd",
+    paymentMethod: session.mode === "subscription" ? "stripe_recurring" : "stripe",
+    amountCents: amount,
+  });
   return payment;
 }
 

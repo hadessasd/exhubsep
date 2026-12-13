@@ -28,7 +28,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { createOrder } from "@/lib/server/examhub";
 import { toast } from "sonner";
 import { StripePaymentCheckout } from "@/components/checkout/stripe-payment-link";
-import { TermsGate } from "@/components/checkout/terms-gate";
+import { TermsGate, type TermsAddonItem } from "@/components/checkout/terms-gate";
 
 const CART_KEY = "examhub.checkout_history";
 const LAST_KEY = "examhub.last_checkout";
@@ -37,13 +37,13 @@ type PayTab = "stripe" | "crypto" | "gift";
 
 type Prices = Partial<Record<CryptoAssetId, number>>;
 
-function rememberCheckout(product: Product) {
+function rememberCheckout(product: Product, priceUsd: number) {
   try {
     const entry = {
       productId: product.id,
       slug: product.slug,
       name: product.name,
-      priceUsd: product.priceUsd,
+      priceUsd,
       at: Date.now(),
     };
     const prev = JSON.parse(localStorage.getItem(CART_KEY) || "[]") as unknown[];
@@ -103,11 +103,20 @@ function paymentUri(asset: (typeof CRYPTO_ASSETS)[CryptoAssetId], amount: number
       ? `litecoin:${asset.address}?amount=${amount}`
       : `litecoin:${asset.address}`;
   }
-  // USDC on Ethereum — token transfer isn't a simple URI; encode the receive address
   return asset.address;
 }
 
-export function CheckoutForm({ product }: { product: Product }) {
+export function CheckoutForm({
+  product,
+  totalPriceUsd,
+  selectedAddons,
+  serviceSummary,
+}: {
+  product: Product;
+  totalPriceUsd?: number;
+  selectedAddons?: TermsAddonItem[];
+  serviceSummary?: string;
+}) {
   const { user } = useCurrentUserState();
   const navigate = useNavigate();
   const [tab, setTab] = useState<PayTab>("stripe");
@@ -124,9 +133,25 @@ export function CheckoutForm({ product }: { product: Product }) {
   const [busy, setBusy] = useState(false);
   const [agreementId, setAgreementId] = useState<string | null>(null);
 
+  const effectivePriceUsd =
+    typeof totalPriceUsd === "number" && totalPriceUsd > 0
+      ? totalPriceUsd
+      : product.priceUsd;
+
+  const addonSignature = useMemo(
+    () =>
+      `${effectivePriceUsd}:${(selectedAddons || []).map((a) => a.id).sort().join(",")}`,
+    [effectivePriceUsd, selectedAddons],
+  );
+
+  // Reset acceptance if buyer changes add-ons or price so receipt matches exact checkout total
   useEffect(() => {
-    rememberCheckout(product);
-  }, [product.id, product.slug, product.name, product.priceUsd]);
+    setAgreementId(null);
+  }, [addonSignature]);
+
+  useEffect(() => {
+    rememberCheckout(product, effectivePriceUsd);
+  }, [product, effectivePriceUsd]);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,8 +176,8 @@ export function CheckoutForm({ product }: { product: Product }) {
 
   const asset = CRYPTO_ASSETS[coin];
   const liveAmount = useMemo(
-    () => amountFor(product.priceUsd, prices[coin], asset.decimals),
-    [product.priceUsd, prices, coin, asset.decimals],
+    () => amountFor(effectivePriceUsd, prices[coin], asset.decimals),
+    [effectivePriceUsd, prices, coin, asset.decimals],
   );
   const uri = paymentUri(asset, liveAmount);
 
@@ -174,7 +199,7 @@ export function CheckoutForm({ product }: { product: Product }) {
       return;
     }
     if (!agreementId) {
-      toast.error("Accept the Bluenest terms before paying");
+      toast.error("Accept the Terms of Service above before submitting");
       return;
     }
     if (!contactValue.trim()) {
@@ -191,6 +216,9 @@ export function CheckoutForm({ product }: { product: Product }) {
     }
     setBusy(true);
     try {
+      const combinedNotes = [serviceSummary?.trim(), notes.trim()]
+        .filter(Boolean)
+        .join("\n\n");
       const result = await createOrder({
         data: {
           productId: product.id,
@@ -201,9 +229,20 @@ export function CheckoutForm({ product }: { product: Product }) {
           cryptoRail: "onchain",
           contactMethod,
           contactValue: contactValue.trim(),
-          notes: notes.trim() || undefined,
+          notes: combinedNotes || undefined,
+          addonIds: selectedAddons?.map((a) => a.id),
+          serviceSummary: serviceSummary?.trim() || undefined,
+          saleId: agreementId,
         },
       });
+      if (result.trackingToken) {
+        toast.success("Order submitted — your live tracking link is ready!");
+        await navigate({
+          to: "/progress/$token",
+          params: { token: result.trackingToken },
+        });
+        return;
+      }
       toast.success("Order submitted — pending admin confirmation");
       await navigate({
         to: "/orders",
@@ -216,24 +255,50 @@ export function CheckoutForm({ product }: { product: Product }) {
     }
   }
 
+  const isServiceOrder =
+    product.id === "internship" || product.id === "research";
+
   return (
     <Card className="min-w-0 max-w-full overflow-hidden">
       <CardHeader className="min-w-0 space-y-2 px-4 sm:px-6">
-        <CardTitle className="flex flex-wrap items-center gap-2 text-xl sm:text-2xl">
-          <Wallet className="h-5 w-5 text-primary" />
-          Pay {formatUsd(product.priceUsd)}
+        <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-xl sm:text-2xl">
+          <span className="flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-primary" />
+            Total {formatUsd(effectivePriceUsd)}
+          </span>
+          {selectedAddons && selectedAddons.length > 0 ? (
+            <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
+              Base {formatUsd(product.priceUsd)} + {selectedAddons.length} add-on
+              {selectedAddons.length > 1 ? "s" : ""}
+            </span>
+          ) : null}
         </CardTitle>
         <p className="text-sm text-fg-muted">
-          Prefer <strong>Stripe</strong> for instant activation (auth code + app
-          download). Crypto / G2A stay pending until admin confirms.
+          {isServiceOrder ? (
+            <>
+              Pay with <strong>Stripe</strong> for instant receipt + live order
+              tracking, or submit <strong>Crypto / G2A voucher</strong> to open
+              your tracking portal immediately.
+            </>
+          ) : (
+            <>
+              Prefer <strong>Stripe</strong> for instant activation (auth code,
+              HiddenMac download &amp; verified receipt). Crypto / G2A stay
+              pending until admin confirms.
+            </>
+          )}
         </p>
       </CardHeader>
       <CardContent className="min-w-0 space-y-5 px-4 sm:px-6">
         <TermsGate
           product={product}
+          totalPriceUsd={effectivePriceUsd}
+          addons={selectedAddons}
+          paymentMethod={tab === "gift" ? "gift_card" : tab}
           agreementId={agreementId}
           onAccepted={setAgreementId}
         />
+
         <div className="flex gap-1 rounded-xl border border-border bg-bg-soft p-1">
           <button
             type="button"
@@ -274,7 +339,13 @@ export function CheckoutForm({ product }: { product: Product }) {
         </div>
 
         {tab === "stripe" ? (
-          <StripePaymentCheckout product={product} agreementId={agreementId} />
+          <StripePaymentCheckout
+            product={product}
+            agreementId={agreementId}
+            totalPriceUsd={effectivePriceUsd}
+            addonIds={selectedAddons?.map((a) => a.id)}
+            serviceSummary={serviceSummary}
+          />
         ) : tab === "crypto" ? (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -304,10 +375,10 @@ export function CheckoutForm({ product }: { product: Product }) {
               <p className="mt-1 font-display text-2xl font-bold text-fg">
                 {liveAmount != null
                   ? `${liveAmount} ${asset.symbol}`
-                  : `${formatUsd(product.priceUsd)} in ${asset.symbol}`}
+                  : `${formatUsd(effectivePriceUsd)} in ${asset.symbol}`}
               </p>
               <p className="text-xs text-fg-muted">
-                Product {formatUsd(product.priceUsd)}
+                Order total {formatUsd(effectivePriceUsd)}
                 {prices[coin]
                   ? ` · 1 ${asset.symbol} ≈ $${prices[coin]!.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                   : " · live rate loading…"}
@@ -388,7 +459,7 @@ export function CheckoutForm({ product }: { product: Product }) {
           <div className="space-y-3 rounded-2xl border border-border bg-bg-soft/60 p-4">
             <p className="text-sm text-fg-muted">
               Open G2A, pick a <strong>Crypto Voucher</strong> key that covers{" "}
-              <strong>{formatUsd(product.priceUsd)}</strong>, pay there, then
+              <strong>{formatUsd(effectivePriceUsd)}</strong>, pay there, then
               paste the code below. Only admin can see the code.
             </p>
             <a
@@ -401,106 +472,116 @@ export function CheckoutForm({ product }: { product: Product }) {
               <ExternalLink className="h-4 w-4" />
             </a>
             <p className="text-[11px] text-muted">
-              Use a denomination at or above the product price so the order
-              clears.
+              Use a denomination at or above {formatUsd(effectivePriceUsd)} so the
+              order clears smoothly.
             </p>
           </div>
         )}
 
         {tab !== "stripe" ? (
-        <form onSubmit={onSubmit} className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Contact method</Label>
-              <select
-                value={contactMethod}
-                onChange={(e) => setContactMethod(e.target.value)}
-                className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-              >
-                {CONTACT_METHODS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+          <form onSubmit={onSubmit} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Contact method</Label>
+                <select
+                  value={contactMethod}
+                  onChange={(e) => setContactMethod(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+                >
+                  {CONTACT_METHODS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Your {contactMethod}</Label>
+                <Input
+                  value={contactValue}
+                  onChange={(e) => setContactValue(e.target.value)}
+                  placeholder={
+                    contactMethod === "email"
+                      ? "you@email.com"
+                      : contactMethod === "discord"
+                        ? "username"
+                        : "@handle or number"
+                  }
+                  required
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label>Your {contactMethod}</Label>
-              <Input
-                value={contactValue}
-                onChange={(e) => setContactValue(e.target.value)}
-                placeholder={
-                  contactMethod === "email"
-                    ? "you@email.com"
-                    : contactMethod === "discord"
-                      ? "username"
-                      : "@handle or number"
-                }
-                required
-              />
-            </div>
-          </div>
 
-          {tab === "crypto" ? (
+            {tab === "crypto" ? (
+              <div className="space-y-1.5">
+                <Label>Transaction hash / reference</Label>
+                <Input
+                  value={txId}
+                  onChange={(e) => setTxId(e.target.value)}
+                  placeholder="Paste TX id after you send"
+                  required
+                />
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label>G2A key / voucher code</Label>
+                <Input
+                  value={giftKey}
+                  onChange={(e) => setGiftKey(e.target.value)}
+                  placeholder="XXXX-XXXX-XXXX"
+                  required
+                  autoComplete="off"
+                />
+                <p className="text-[11px] text-muted">
+                  Hidden from your order page — only admin reads this in the
+                  dashboard.
+                </p>
+              </div>
+            )}
+
             <div className="space-y-1.5">
-              <Label>Transaction hash / reference</Label>
-              <Input
-                value={txId}
-                onChange={(e) => setTxId(e.target.value)}
-                placeholder="Paste TX id after you send"
-                required
+              <Label>Additional notes (optional)</Label>
+              <Textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Start date preference, topic focus, or special instructions"
+                rows={2}
               />
             </div>
-          ) : (
-            <div className="space-y-1.5">
-              <Label>G2A key / voucher code</Label>
-              <Input
-                value={giftKey}
-                onChange={(e) => setGiftKey(e.target.value)}
-                placeholder="XXXX-XXXX-XXXX"
-                required
-                autoComplete="off"
-              />
-              <p className="text-[11px] text-muted">
-                Hidden from your order page — only admin reads this in the
-                dashboard.
+
+            {!user ? (
+              <p className="rounded-xl border border-border bg-bg-soft px-3 py-2 text-sm text-fg-muted">
+                <Link to="/login" className="font-semibold text-primary hover:underline">
+                  Sign in
+                </Link>{" "}
+                to submit — we attach the order and tracking portal to your account.
               </p>
-            </div>
-          )}
+            ) : null}
 
-          <div className="space-y-1.5">
-            <Label>Notes (optional)</Label>
-            <Textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Anything we should know"
-              rows={2}
-            />
-          </div>
-
-          {!user ? (
-            <p className="rounded-xl border border-border bg-bg-soft px-3 py-2 text-sm text-fg-muted">
-              <Link to="/login" className="font-semibold text-primary hover:underline">
-                Sign in
-              </Link>{" "}
-              to submit — we attach the pending order to your account.
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={busy || !user || !agreementId}
+            >
+              {busy
+                ? "Submitting…"
+                : isServiceOrder
+                  ? `Submit ${formatUsd(effectivePriceUsd)} order & get tracking link`
+                  : `Submit ${formatUsd(effectivePriceUsd)} pending order`}
+            </Button>
+            <p className="flex items-start gap-2 text-xs text-muted">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              {isServiceOrder
+                ? "You receive your private live tracking portal immediately upon submission. Official receipts unlock once payment is confirmed."
+                : "Admin confirms payment, then marks the order complete. Official receipts unlock only after payment verification."}
             </p>
-          ) : null}
-
-          <Button type="submit" className="w-full" disabled={busy || !user}>
-            {busy ? "Submitting…" : "Submit pending order"}
-          </Button>
-          <p className="flex items-start gap-2 text-xs text-muted">
-            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Admin confirms payment, then marks the order complete. You&apos;ll
-            see status on My dashboard.
-          </p>
-        </form>
+          </form>
         ) : (
           <p className="flex items-start gap-2 text-xs text-muted">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Stripe payments are verified by webhook. You&apos;ll get an auth
-            code and download on the activate page after checkout.
+            {isServiceOrder
+              ? "Stripe payments are verified automatically. Your live tracking link and verified receipt appear immediately after checkout."
+              : "Stripe payments are verified by webhook. Your auth code, HiddenMac download, and verified receipt unlock immediately after checkout."}
           </p>
         )}
       </CardContent>

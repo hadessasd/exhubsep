@@ -8,6 +8,7 @@ import {
   assertActivateRate,
 } from "@/lib/server/stripe-payments";
 import {
+  HIDDENMAC_DRIVE_URL,
   createServiceProject,
   getProjectBySession,
   resolveDeliveryAssets,
@@ -264,7 +265,13 @@ export const Route = createFileRoute("/api/activate/session")({
               .filter(Boolean)
               .join(" ");
             try {
-              await markSaleDelivered({ sessionId, summary });
+              await markSaleDelivered({
+                sessionId,
+                summary,
+                deliveredUrl:
+                  classification.flow !== "progress" ? HIDDENMAC_DRIVE_URL : null,
+                issuedKeyId: machines[0]?.id ?? null,
+              });
             } catch {
               /* delivery record is best-effort */
             }
@@ -379,10 +386,21 @@ export const Route = createFileRoute("/api/activate/session")({
               notes: body.notes,
             });
             await attachServiceToken(sessionId, project.publicToken);
+            const progressUrl = `${publicSiteOrigin(request)}/progress/${project.publicToken}`;
+            try {
+              await markSaleDelivered({
+                sessionId,
+                summary: `Live ${kind} order tracking portal issued.`,
+                trackingToken: project.publicToken,
+                deliveredUrl: progressUrl,
+              });
+            } catch {
+              /* best-effort */
+            }
             return json({
               ok: true,
               project,
-              progressUrl: `${publicSiteOrigin(request)}/progress/${project.publicToken}`,
+              progressUrl,
             });
           }
 
@@ -471,6 +489,8 @@ export const Route = createFileRoute("/api/activate/session")({
             await markSaleDelivered({
               sessionId,
               summary: `Access code issued${names.length ? `. Downloads made available: ${names.join(", ")}.` : "."}`,
+              deliveredUrl: HIDDENMAC_DRIVE_URL,
+              issuedKeyId: issued.row.id,
             });
           } catch {
             /* best-effort */

@@ -12,7 +12,13 @@ import {
   upsertPaidSession,
   type StripeSessionLike,
 } from "@/lib/server/stripe-payments";
-import { attachSalePayment } from "@/lib/server/sale-records";
+import { attachSalePayment, markSaleDelivered } from "@/lib/server/sale-records";
+import {
+  HIDDENMAC_DRIVE_URL,
+  createServiceProject,
+  getProjectBySession,
+} from "@/lib/server/delivery";
+import { attachServiceToken } from "@/lib/server/stripe-payments";
 import {
   issuePurchaseAuthKey,
   whitelistCategoryFromProductKey,
@@ -166,6 +172,10 @@ export const Route = createFileRoute("/api/stripe/webhook")({
               await attachSalePayment({
                 saleId: resolved.saleId,
                 sessionId: session.id,
+                productKey,
+                productName: weekly
+                  ? "Universal Proctor Weekly (HiddenMac)"
+                  : resolved.productLabel ?? productKey,
                 paymentIntent: pi,
                 chargeId,
                 stripeInvoiceId: invoiceId,
@@ -175,6 +185,13 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                   session.customer_details?.email ||
                   session.customer_email ||
                   null,
+                customerName: session.customer_details?.name ?? null,
+                geoCountry: session.customer_details?.address?.country ?? null,
+                geoRegion: session.customer_details?.address?.state ?? null,
+                geoCity: session.customer_details?.address?.city ?? null,
+                currency: session.currency ?? "usd",
+                paymentMethod:
+                  session.mode === "subscription" ? "stripe_recurring" : "stripe",
                 amountCents: session.amount_total ?? 0,
               });
 
@@ -202,6 +219,13 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                     expiresAt: periodEnd,
                   });
                 }
+                await markSaleDelivered({
+                  saleId: resolved.saleId,
+                  sessionId: session.id,
+                  summary:
+                    "Weekly proctor recurring access activated. Auth key issued and HiddenMac universal package ready for download.",
+                  deliveredUrl: HIDDENMAC_DRIVE_URL,
+                });
               } else {
                 // Idempotently pre-issue auth keys for resolved software purchases on webhook
                 // (bare tier `standard|pro|premium` waits for exam pick on /activate).
@@ -209,7 +233,47 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 const isBareTier = ["standard", "pro", "premium", "unknown"].includes(
                   productKey.toLowerCase(),
                 );
-                if (cls.flow !== "progress" && !isBareTier) {
+                if (cls.flow === "progress") {
+                  try {
+                    const existingProject = await getProjectBySession(session.id);
+                    if (!existingProject) {
+                      const kind =
+                        cls.kind === "internship" ? "internship" : "research";
+                      const contactVal =
+                        session.metadata?.contact_info ||
+                        session.customer_details?.email ||
+                        session.customer_email ||
+                        "stripe-buyer";
+                      const project = await createServiceProject({
+                        kind,
+                        stripeSessionId: session.id,
+                        contactMethod: session.metadata?.contact_info
+                          ? "direct"
+                          : "email",
+                        contactValue: contactVal,
+                        title: `${kind === "internship" ? "Internship" : "Research"} · ${
+                          session.customer_details?.name ||
+                          session.customer_details?.email ||
+                          "buyer"
+                        }`,
+                        notes: session.metadata?.service_summary || undefined,
+                      });
+                      await attachServiceToken(session.id, project.publicToken);
+                      await markSaleDelivered({
+                        saleId: resolved.saleId,
+                        sessionId: session.id,
+                        summary: `Live ${kind} tracking portal created and ready.`,
+                        trackingToken: project.publicToken,
+                        deliveredUrl: `/progress/${project.publicToken}`,
+                      });
+                    }
+                  } catch (projErr) {
+                    console.error(
+                      "[stripe webhook] auto-create service project failed:",
+                      projErr instanceof Error ? projErr.message : projErr,
+                    );
+                  }
+                } else if (!isBareTier) {
                   try {
                     const custom = await getCatalogPackage(productKey);
                     const category = custom
@@ -227,7 +291,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                     const expiresAt = isRecurring
                       ? periodEnd || recurringAccessUntil(billing.billingInterval)
                       : null;
-                    await issuePurchaseAuthKey({
+                    const issued = await issuePurchaseAuthKey({
                       productKey: category,
                       stripeSessionId: session.id,
                       keyName: `${category.toUpperCase()}${cls.tier ? ` ${cls.tier}` : ""} · paid auth code`,
@@ -235,6 +299,14 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                       expiresAt,
                       billingMode: isRecurring ? "recurring" : "one_time",
                       stripeSubscriptionId: subscriptionId,
+                    });
+                    await markSaleDelivered({
+                      saleId: resolved.saleId,
+                      sessionId: session.id,
+                      summary:
+                        "Active auth key issued and HiddenMac universal download unlocked.",
+                      deliveredUrl: HIDDENMAC_DRIVE_URL,
+                      issuedKeyId: issued.row.id,
                     });
                   } catch (issueErr) {
                     console.error(
@@ -247,7 +319,10 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             }
           }
 
-          if (event.type === "invoice.paid") {
+          if (
+            event.type === "invoice.paid" ||
+            event.type === "invoice.payment_succeeded"
+          ) {
             const invoice = event.data.object as {
               id?: string;
               subscription?: string | { id?: string } | null;

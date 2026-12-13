@@ -257,6 +257,21 @@ function DashboardPage() {
                           {(o as { crypto_rail?: string }).crypto_rail}
                         </p>
                       ) : null}
+                      {(o as { tracking_token?: string | null }).tracking_token ? (
+                        <div className="mt-2.5">
+                          <Link
+                            to="/progress/$token"
+                            params={{
+                              token: String(
+                                (o as { tracking_token?: string }).tracking_token,
+                              ),
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-fg transition hover:opacity-90"
+                          >
+                            Open Live Order Tracking →
+                          </Link>
+                        </div>
+                      ) : null}
                       {(o as { admin_message?: string | null }).admin_message ? (
                         <p className="mt-2 rounded-lg bg-primary-soft/50 px-2 py-1.5 text-xs text-fg">
                           Admin:{" "}

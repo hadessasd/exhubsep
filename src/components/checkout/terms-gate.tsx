@@ -1,27 +1,89 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, FileText, ShieldCheck, X } from "lucide-react";
 import { TERMS_PARAGRAPHS, TERMS_TITLE, TERMS_VERSION } from "@/lib/terms";
 import type { Product } from "@/lib/data/catalog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { formatUsd } from "@/lib/utils";
 import { toast } from "sonner";
+
+export type TermsAddonItem = {
+  id: string;
+  label: string;
+  priceUsd: number;
+};
 
 export function TermsGate({
   product,
+  totalPriceUsd,
+  addons,
+  paymentMethod,
   agreementId,
   onAccepted,
+  onBuyerInfoChange,
 }: {
   product: Product;
+  totalPriceUsd?: number;
+  addons?: TermsAddonItem[];
+  paymentMethod?: string;
   agreementId: string | null;
   onAccepted: (saleId: string) => void;
+  onBuyerInfoChange?: (info: {
+    customerName: string;
+    customerEmail: string;
+    contactInfo: string;
+  }) => void;
 }) {
   const [checked, setChecked] = useState(false);
+  const [tosOpen, setTosOpen] = useState(false);
+  const [tosViewedAt, setTosViewedAt] = useState<string | null>(null);
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [contactInfo, setContactInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const effectivePriceUsd =
+    typeof totalPriceUsd === "number" && totalPriceUsd > 0
+      ? totalPriceUsd
+      : product.priceUsd;
+
+  useEffect(() => {
+    onBuyerInfoChange?.({ customerName, customerEmail, contactInfo });
+  }, [customerName, customerEmail, contactInfo, onBuyerInfoChange]);
+
+  function openTosModal() {
+    setTosOpen(true);
+    if (!tosViewedAt) {
+      setTosViewedAt(new Date().toISOString());
+    }
+  }
+
   async function accept() {
+    if (!customerName.trim()) {
+      toast.error("Enter your full name for the purchase receipt");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) {
+      toast.error("Enter a valid email address for receipt & delivery");
+      return;
+    }
     if (!checked) {
-      toast.error("Read the terms and tick the box first");
+      toast.error("Please tick the Terms of Service checkbox first");
       return;
     }
     setBusy(true);
     try {
+      const clientTimezone =
+        typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone || ""
+          : "";
+      const clientPlatform =
+        typeof navigator !== "undefined" ? navigator.platform || "" : "";
+      const clientScreen =
+        typeof window !== "undefined" && window.screen
+          ? `${window.screen.width}x${window.screen.height}`
+          : "";
+
       const res = await fetch("/api/payment-links/agree", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -29,13 +91,22 @@ export function TermsGate({
           accepted: true,
           productKey: product.id,
           productName: product.name,
-          amountCents: Math.round(product.priceUsd * 100),
+          amountCents: Math.round(effectivePriceUsd * 100),
+          customerName: customerName.trim(),
+          customerEmail: customerEmail.trim().toLowerCase(),
+          contactInfo: contactInfo.trim() || null,
+          clientTimezone,
+          clientPlatform,
+          clientScreen,
+          tosViewedAt,
+          addons: addons && addons.length ? addons : undefined,
+          paymentMethod: paymentMethod || "stripe",
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Could not record acceptance");
       onAccepted(data.saleId);
-      toast.success("Terms accepted");
+      toast.success("Details & Terms saved — payment unlocked");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not record acceptance");
     } finally {
@@ -45,42 +116,173 @@ export function TermsGate({
 
   return (
     <section className="rounded-2xl border border-border bg-bg-soft/50 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Bluenest</p>
-      <h3 className="mt-1 font-display text-base font-bold text-fg">{TERMS_TITLE}</h3>
-      <p className="text-[11px] text-muted">Version {TERMS_VERSION}. Required before payment.</p>
-      <div className="mt-3 max-h-40 space-y-2 overflow-y-auto rounded-xl border border-border bg-surface p-3 text-xs leading-relaxed text-fg-muted">
-        {TERMS_PARAGRAPHS.map((p) => (
-          <p key={p}>{p}</p>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Buyer Info &amp; Terms
+          </p>
+          <p className="mt-0.5 text-xs text-fg-muted">
+            Required for your verified post-purchase receipt ({formatUsd(effectivePriceUsd)}).
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openTosModal}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:border-primary/50 hover:bg-primary-soft/50"
+        >
+          <FileText className="h-3.5 w-3.5" />
+          View Terms of Service
+        </button>
       </div>
+
       {agreementId ? (
-        <p className="mt-3 text-xs font-semibold text-success">
-          Accepted. Your agreement is saved with the date and time.
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs text-emerald-900">
+          <span className="flex items-center gap-1.5 font-semibold">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            Terms accepted &amp; buyer details recorded ({customerName || customerEmail || "saved"}).
+          </span>
+          <span className="text-[11px] text-emerald-700">
+            Receipt unlocks automatically after payment
+          </span>
+        </div>
       ) : (
-        <>
-          <label className="mt-3 flex items-start gap-2 text-sm text-fg">
+        <div className="mt-3 space-y-3">
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-xs">Full name *</Label>
+              <Input
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="Jordan Taylor"
+                autoComplete="name"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Email for receipt &amp; delivery *</Label>
+              <Input
+                type="email"
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                placeholder="you@email.com"
+                autoComplete="email"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs">Telegram / Discord / Phone (optional)</Label>
+            <Input
+              value={contactInfo}
+              onChange={(e) => setContactInfo(e.target.value)}
+              placeholder="@handle or phone for fast support"
+            />
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-surface/80 p-3 text-xs leading-relaxed text-fg sm:text-sm">
             <input
               type="checkbox"
-              className="mt-1"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
               checked={checked}
               onChange={(e) => setChecked(e.target.checked)}
             />
             <span>
-              I agree that this is a digital product, that delivery is electronic, and that any
-              refund request goes through the seller before a bank.
+              I accept the{" "}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openTosModal();
+                }}
+                className="font-semibold text-primary underline underline-offset-2 hover:text-primary-hover"
+              >
+                Terms of Service
+              </button>{" "}
+              (v{TERMS_VERSION}) for electronic digital delivery and billing verification.
             </span>
           </label>
+
           <button
             type="button"
-            disabled={busy || !checked}
+            disabled={busy || !checked || !customerName.trim() || !customerEmail.trim()}
             onClick={() => void accept()}
-            className="mt-3 w-full rounded-xl bg-fg px-4 py-2.5 text-sm font-semibold text-surface disabled:opacity-50"
+            className="w-full rounded-xl bg-fg px-4 py-2.5 text-sm font-semibold text-surface transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {busy ? "Saving acceptance…" : "Accept and continue"}
+            {busy ? "Saving details & acceptance…" : "Accept Terms & Unlock Payment"}
           </button>
-        </>
+        </div>
       )}
+
+      {/* Click-to-view Terms of Service Modal — hidden unless customer opens it */}
+      {tosOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tos-modal-title"
+          onClick={() => setTosOpen(false)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
+                  Bluenest · ExamHub
+                </p>
+                <h4
+                  id="tos-modal-title"
+                  className="mt-0.5 font-display text-lg font-bold text-fg"
+                >
+                  {TERMS_TITLE}
+                </h4>
+                <p className="text-[11px] text-muted">Version {TERMS_VERSION}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Terms of Service"
+                onClick={() => setTosOpen(false)}
+                className="rounded-lg p-1.5 text-fg-muted transition hover:bg-bg-soft hover:text-fg"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 overflow-y-auto px-5 py-4 text-xs leading-relaxed text-fg-muted sm:text-sm">
+              {TERMS_PARAGRAPHS.map((paragraph, idx) => (
+                <p key={idx}>
+                  <span className="mr-1.5 font-bold text-fg">{idx + 1}.</span>
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-bg-soft/60 px-5 py-3.5">
+              <button
+                type="button"
+                onClick={() => setTosOpen(false)}
+                className="rounded-xl border border-border bg-surface px-4 py-2 text-xs font-semibold text-fg hover:bg-bg-soft"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setChecked(true);
+                  setTosOpen(false);
+                }}
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-fg hover:bg-primary-hover"
+              >
+                I Read &amp; Agree
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

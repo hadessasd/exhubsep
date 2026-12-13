@@ -10,6 +10,7 @@ import {
   PRODUCTS,
   RESEARCH_BASE_USD,
   RESEARCH_OPTIONS,
+  INTERNSHIP_FLAT_USD,
   INTERNSHIP_FIELDS,
   INTERNSHIP_EXTRAS,
   estimateWeeklySalary,
@@ -19,6 +20,7 @@ import {
   getSeoDirectory,
   MAX_ORDERS_PER_USER,
 } from "@/lib/data/catalog";
+import { createServiceProject } from "@/lib/server/delivery";
 import { uid, slugify } from "@/lib/utils";
 import {
   VOUCH_REVIEWS,
@@ -55,6 +57,9 @@ export type CreateOrderInput = {
   notes?: string;
   groupSize?: number;
   groupContacts?: string;
+  addonIds?: string[];
+  serviceSummary?: string;
+  saleId?: string;
 };
 
 async function notifyUser(opts: {
@@ -120,8 +125,31 @@ export const createOrder = createServerFn({ method: "POST" })
       );
     }
     const groupSize = Math.max(1, Math.min(20, Math.floor(data.groupSize ?? 1)));
-    const pricing = groupBuyPrice(product.priceUsd, groupSize);
+    const addonIds = Array.isArray(data.addonIds) ? data.addonIds : [];
+    let unitBaseUsd = product.priceUsd;
+    let selectedAddons: Array<{ id: string; label: string; priceUsd: number }> = [];
+    if (product.id === "internship") {
+      selectedAddons = INTERNSHIP_EXTRAS.filter((e) => addonIds.includes(e.id)).map((e) => ({
+        id: e.id,
+        label: e.label,
+        priceUsd: e.priceUsd,
+      }));
+      unitBaseUsd =
+        INTERNSHIP_FLAT_USD + selectedAddons.reduce((sum, a) => sum + a.priceUsd, 0);
+    } else if (product.id === "research") {
+      selectedAddons = RESEARCH_OPTIONS.filter((o) => addonIds.includes(o.id)).map((o) => ({
+        id: o.id,
+        label: o.label,
+        priceUsd: o.priceUsd,
+      }));
+      unitBaseUsd =
+        RESEARCH_BASE_USD + selectedAddons.reduce((sum, a) => sum + a.priceUsd, 0);
+    }
+    const pricing = groupBuyPrice(unitBaseUsd, groupSize);
     const amountUsd = pricing.total;
+    const addonsNote = selectedAddons.length
+      ? `Add-ons: ${selectedAddons.map((a) => `${a.label} (+$${a.priceUsd})`).join(", ")}`
+      : null;
     const groupNote =
       groupSize > 1
         ? `Group buy: ${groupSize} people · ${pricing.discountPct}% off · ${pricing.perPerson}/person · total ${amountUsd}${
@@ -130,21 +158,46 @@ export const createOrder = createServerFn({ method: "POST" })
               : ""
           }`
         : null;
-    const notes = [data.notes?.trim(), groupNote].filter(Boolean).join("\n") || null;
+    const notes = [data.serviceSummary?.trim(), addonsNote, data.notes?.trim(), groupNote]
+      .filter(Boolean)
+      .join("\n") || null;
     const id = uid("ord");
     const sql = await getSql();
+
+    // Auto-create live tracking portal for internship and research orders
+    let trackingToken: string | null = null;
+    if (product.id === "internship" || product.id === "research") {
+      try {
+        const proj = await createServiceProject({
+          kind: product.id === "internship" ? "internship" : "research",
+          stripeSessionId: null,
+          contactMethod: data.contactMethod.trim(),
+          contactValue: data.contactValue.trim(),
+          title: `${product.name} · ${id}`,
+          notes: notes || undefined,
+        });
+        trackingToken = proj.publicToken;
+      } catch {
+        trackingToken = null;
+      }
+    }
+
     const meta = JSON.stringify({
       groupSize,
       perPerson: pricing.perPerson,
       discountPct: pricing.discountPct,
       cryptoRail: data.paymentMethod === "crypto" ? rail : null,
+      addons: selectedAddons,
+      trackingToken,
+      saleId: data.saleId || null,
     });
     try {
       await sql`
         INSERT INTO orders (
           id, user_id, product_id, product_name, product_tier, amount_usd,
           payment_method, gift_card_key, crypto_currency, crypto_tx_id,
-          contact_method, contact_value, notes, status, meta_json, crypto_rail
+          contact_method, contact_value, notes, status, meta_json, crypto_rail,
+          tracking_token, sale_id
         ) VALUES (
           ${id},
           ${context.userId},
@@ -161,44 +214,82 @@ export const createOrder = createServerFn({ method: "POST" })
           ${notes},
           ${"pending"},
           ${meta},
-          ${data.paymentMethod === "crypto" ? rail : null}
+          ${data.paymentMethod === "crypto" ? rail : null},
+          ${trackingToken},
+          ${data.saleId || null}
         )
       `;
     } catch {
-      // Fallback if migration column not yet applied
-      await sql`
-        INSERT INTO orders (
-          id, user_id, product_id, product_name, product_tier, amount_usd,
-          payment_method, gift_card_key, crypto_currency, crypto_tx_id,
-          contact_method, contact_value, notes, status, meta_json
-        ) VALUES (
-          ${id},
-          ${context.userId},
-          ${product.id},
-          ${product.name},
-          ${product.tier ?? null},
-          ${amountUsd},
-          ${data.paymentMethod},
-          ${data.paymentMethod === "gift_card" ? data.giftCardKey!.trim() : null},
-          ${data.paymentMethod === "crypto" ? (data.cryptoCurrency ?? rail) : null},
-          ${data.paymentMethod === "crypto" ? data.cryptoTxId!.trim() : null},
-          ${data.contactMethod.trim()},
-          ${data.contactValue.trim()},
-          ${notes},
-          ${"pending"},
-          ${meta}
-        )
-      `;
+      try {
+        await sql`
+          INSERT INTO orders (
+            id, user_id, product_id, product_name, product_tier, amount_usd,
+            payment_method, gift_card_key, crypto_currency, crypto_tx_id,
+            contact_method, contact_value, notes, status, meta_json, crypto_rail
+          ) VALUES (
+            ${id},
+            ${context.userId},
+            ${product.id},
+            ${product.name},
+            ${product.tier ?? null},
+            ${amountUsd},
+            ${data.paymentMethod},
+            ${data.paymentMethod === "gift_card" ? data.giftCardKey!.trim() : null},
+            ${data.paymentMethod === "crypto" ? (data.cryptoCurrency ?? rail) : null},
+            ${data.paymentMethod === "crypto" ? data.cryptoTxId!.trim() : null},
+            ${data.contactMethod.trim()},
+            ${data.contactValue.trim()},
+            ${notes},
+            ${"pending"},
+            ${meta},
+            ${data.paymentMethod === "crypto" ? rail : null}
+          )
+        `;
+      } catch {
+        // Fallback if migration column not yet applied
+        await sql`
+          INSERT INTO orders (
+            id, user_id, product_id, product_name, product_tier, amount_usd,
+            payment_method, gift_card_key, crypto_currency, crypto_tx_id,
+            contact_method, contact_value, notes, status, meta_json
+          ) VALUES (
+            ${id},
+            ${context.userId},
+            ${product.id},
+            ${product.name},
+            ${product.tier ?? null},
+            ${amountUsd},
+            ${data.paymentMethod},
+            ${data.paymentMethod === "gift_card" ? data.giftCardKey!.trim() : null},
+            ${data.paymentMethod === "crypto" ? (data.cryptoCurrency ?? rail) : null},
+            ${data.paymentMethod === "crypto" ? data.cryptoTxId!.trim() : null},
+            ${data.contactMethod.trim()},
+            ${data.contactValue.trim()},
+            ${notes},
+            ${"pending"},
+            ${meta}
+          )
+        `;
+      }
     }
     await notifyUser({
       userId: context.userId,
-      title: "Order submitted",
-      body: `${product.name} is pending admin confirmation (${amountUsd} USD).`,
+      title: trackingToken ? "Order submitted · live tracking ready" : "Order submitted",
+      body: trackingToken
+        ? `${product.name} (${amountUsd} USD) submitted. Track live progress at /progress/${trackingToken}.`
+        : `${product.name} is pending admin confirmation (${amountUsd} USD).`,
       kind: "order",
-      href: "/orders",
+      href: trackingToken ? `/progress/${trackingToken}` : "/orders",
       orderId: id,
     });
-    return { id, amountUsd, groupSize, discountPct: pricing.discountPct };
+    return {
+      id,
+      amountUsd,
+      groupSize,
+      discountPct: pricing.discountPct,
+      trackingToken,
+      progressUrl: trackingToken ? `/progress/${trackingToken}` : null,
+    };
   });
 
 export const listMyOrders = createServerFn({ method: "GET" })
@@ -206,13 +297,13 @@ export const listMyOrders = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const sql = await getSql();
     try {
-      return await sql`
+      const rows = await sql`
         SELECT id, product_id, product_name, product_tier, amount_usd,
                payment_method,
                CASE WHEN gift_card_key IS NULL OR gift_card_key = '' THEN 0 ELSE 1 END AS has_gift_card,
                crypto_currency, crypto_tx_id,
                contact_method, contact_value, notes, status, created_at, updated_at,
-               delivery_links, admin_message, crypto_rail
+               delivery_links, admin_message, crypto_rail, meta_json
         FROM orders
         WHERE user_id = ${context.userId}
         ORDER BY created_at DESC
@@ -223,7 +314,20 @@ export const listMyOrders = createServerFn({ method: "GET" })
         crypto_currency: string | null; crypto_tx_id: string | null; contact_method: string;
         contact_value: string; notes: string | null; status: string; created_at: string; updated_at: string;
         delivery_links: string | null; admin_message: string | null; crypto_rail: string | null;
+        meta_json: string | null;
       }>;
+      return rows.map((r) => {
+        let tracking_token: string | null = null;
+        if (r.meta_json) {
+          try {
+            const parsed = JSON.parse(r.meta_json) as { trackingToken?: string | null };
+            if (parsed?.trackingToken) tracking_token = parsed.trackingToken;
+          } catch {
+            /* ignore */
+          }
+        }
+        return { ...r, tracking_token };
+      });
     } catch {
       const rows = await sql`
         SELECT id, product_id, product_name, product_tier, amount_usd,

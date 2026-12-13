@@ -378,7 +378,7 @@ function HomePage() {
                           Research papers
                         </h3>
                         <p className="mt-1 text-sm leading-relaxed text-fg-muted">
-                          Flat $800 package · Q1/Q2 journal targeting &amp; free add-ons · Stripe or crypto checkout.
+                          Starts at $750 · Guaranteed publication platforms, custom add-ons &amp; live tracking portal.
                         </p>
                       </div>
                     </div>
@@ -402,7 +402,7 @@ function HomePage() {
                             Internships
                           </h3>
                           <p className="mt-1 text-sm leading-relaxed text-fg-muted">
-                            Field + region matching · weekly salary estimator · flat $750 placement package.
+                            Starts at $750 · US, Canada, Australia &amp; UK auto-matcher · est. $57.60/hr+ &amp; live tracking.
                           </p>
                         </div>
                       </div>
@@ -620,11 +620,8 @@ function CatalogBlock({
   const hasVideo = useCategoryHasShowcaseVideo(showcaseCategory);
   if (!products.length) return null;
 
-  const gridCols = hasVideo
-    ? products.length === 1
-      ? "grid-cols-1"
-      : "grid-cols-1 sm:grid-cols-2"
-    : products.length === 1
+  const gridCols =
+    products.length === 1
       ? "grid-cols-1"
       : products.length === 2
         ? "grid-cols-1 md:grid-cols-2"
@@ -646,32 +643,19 @@ function CatalogBlock({
           moreHref={moreHref}
         />
         {hasVideo && showcaseCategory ? (
-          <div className="grid items-start gap-5 lg:grid-cols-12">
-            {/* Compact side demo video — fits cleanly on the side on desktop, compact on mobile */}
-            <div className="mx-auto w-full max-w-md lg:sticky lg:top-24 lg:col-span-4 lg:mx-0 lg:max-w-none">
-              <CategoryShowcaseVideo category={showcaseCategory} />
-            </div>
-            <div className={cn("grid gap-4 lg:col-span-8", gridCols)}>
-              {products.map((p) => (
-                <ProductGridCard
-                  key={p.id}
-                  product={p}
-                  billingLabel={billingLookup ? billingLookup(p.id) : undefined}
-                />
-              ))}
-            </div>
+          <div className="mx-auto mb-6 w-full max-w-2xl">
+            <CategoryShowcaseVideo category={showcaseCategory} />
           </div>
-        ) : (
-          <div className={cn("grid gap-4", gridCols)}>
-            {products.map((p) => (
-              <ProductGridCard
-                key={p.id}
-                product={p}
-                billingLabel={billingLookup ? billingLookup(p.id) : undefined}
-              />
-            ))}
-          </div>
-        )}
+        ) : null}
+        <div className={cn("grid gap-4", gridCols)}>
+          {products.map((p) => (
+            <ProductGridCard
+              key={p.id}
+              product={p}
+              billingLabel={billingLookup ? billingLookup(p.id) : undefined}
+            />
+          ))}
+        </div>
       </section>
     </Reveal>
   );

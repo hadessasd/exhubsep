@@ -762,25 +762,26 @@ export const PRODUCTS: Product[] = [
   {
     id: "research",
     slug: "research",
-    name: "Research paper package",
+    name: "Research paper publication",
     category: "research",
-    priceUsd: 800,
-    shortDescription: "Custom research paper package with progress tracking",
+    priceUsd: 750,
+    shortDescription: "Guaranteed publication package starting at $750 + live tracking",
     longDescription:
-      "Flat research paper package. Submit crypto or a G2A voucher, leave contact, and admin updates delivery.",
+      "Guaranteed research paper authorship and publication support starting at $750, with optional Q1/Q2 journal targeting, data analysis, rush delivery, and live milestone tracking.",
     features: [
-      "Custom paper request",
-      "Admin progress updates",
-      "Crypto or G2A voucher checkout",
+      "Starts at $750 · dynamic add-on builder",
+      "Guaranteed target publication platform",
+      "Live order tracking portal included",
+      "Stripe, crypto, or G2A voucher checkout",
     ],
     giftCardUrl: GIFT_CARD_CHECKOUT_URL,
-    seoTitle: powerSeoTitle("Research paper package", 800, "Research"),
+    seoTitle: powerSeoTitle("Research paper publication", 750, "Research"),
     seoDescription: powerSeoDesc(
-      "Research paper package",
-      "Custom research paper package.",
-      800,
+      "Research paper publication",
+      "Guaranteed research paper package starting at $750.",
+      750,
     ),
-    seoKeywords: ["research paper", "ExamHub", String(YEAR)],
+    seoKeywords: ["research paper", "guaranteed publication", "ExamHub", String(YEAR)],
   },
   {
     id: "internship",
@@ -788,22 +789,23 @@ export const PRODUCTS: Product[] = [
     name: "Internship placement",
     category: "internship",
     priceUsd: 750,
-    shortDescription: "Internship matching with admin progress tracking",
+    shortDescription: "Guaranteed paid internship placement starting at $750 + live tracking",
     longDescription:
-      "Flat internship placement. Pay with crypto or a G2A voucher, leave contact, admin completes the order.",
+      "Guaranteed internship matching across US, Canada, Australia, and UK starting at $750. Auto-matches nearest top employers with $57.60/hr+ pay estimates and live order tracking.",
     features: [
-      "Field + region matching",
-      "Admin progress updates",
-      "Crypto or G2A voucher checkout",
+      "Starts at $750 · dynamic add-on builder",
+      "US, Canada, Australia & UK auto-matcher",
+      "Est. $57.60/hr+ · 4-week pay calculator",
+      "Live order tracking portal included",
     ],
     giftCardUrl: GIFT_CARD_CHECKOUT_URL,
     seoTitle: powerSeoTitle("Internship placement", 750, "Internships"),
     seoDescription: powerSeoDesc(
       "Internship placement",
-      "Internship matching package.",
+      "Guaranteed internship placement starting at $750.",
       750,
     ),
-    seoKeywords: ["internship", "ExamHub", String(YEAR)],
+    seoKeywords: ["internship", "paid internship", "ExamHub", String(YEAR)],
   },
 ];
 
@@ -1114,34 +1116,43 @@ export const RESEARCH_SUBJECTS = [
   "Data Science & AI",
 ] as const;
 
-/** All research add-ons are FREE — flat $800 package via Stripe. */
+/** Research publication add-ons — stack on top of the $750 base package. */
+export const RESEARCH_PLATFORMS = [
+  { id: "ieee", label: "IEEE Xplore", tier: "Engineering & CS", turnaround: "2–4 weeks" },
+  { id: "springer", label: "Springer Nature", tier: "Multidisciplinary", turnaround: "3–5 weeks" },
+  { id: "elsevier", label: "Elsevier / ScienceDirect", tier: "Scopus & WoS", turnaround: "3–6 weeks" },
+  { id: "acm", label: "ACM Digital Library", tier: "Computing & AI", turnaround: "2–4 weeks" },
+  { id: "pubmed", label: "PubMed / MEDLINE", tier: "Biomedical & Health", turnaround: "3–5 weeks" },
+  { id: "wiley", label: "Wiley Online Library", tier: "Science & Business", turnaround: "3–5 weeks" },
+  { id: "arxiv", label: "arXiv + DOI Preprint Pack", tier: "Fast Indexing", turnaround: "5–10 days" },
+] as const;
+
 export const RESEARCH_OPTIONS: {
   id: string;
   label: string;
   description: string;
   priceUsd: number;
+  badge?: string;
 }[] = [
-  { id: "q1-journal", label: "Q1 journal target", description: "Top-quartile indexing aim (Scopus/WoS Q1)", priceUsd: 0 },
-  { id: "q2-journal", label: "Q2 journal target", description: "Second-quartile indexing aim", priceUsd: 0 },
-  { id: "q3-journal", label: "Q3 journal target", description: "Solid mid-tier indexing aim", priceUsd: 0 },
-  { id: "scopus", label: "Scopus indexing", description: "Scopus-eligible structure & keywords", priceUsd: 0 },
-  { id: "wos", label: "Web of Science", description: "WoS-oriented framing & references", priceUsd: 0 },
-  { id: "literature-review", label: "Extended literature review", description: "Deep related-work chapter (40+ sources)", priceUsd: 0 },
-  { id: "methodology", label: "Methodology design", description: "Full methods section + instruments", priceUsd: 0 },
-  { id: "data-analysis", label: "Data analysis package", description: "Stats tables, figures, interpretation", priceUsd: 0 },
-  { id: "plagiarism-report", label: "Plagiarism report", description: "Similarity check + rewrite pass", priceUsd: 0 },
-  { id: "rush-7d", label: "7-day rush", description: "Priority delivery in one week", priceUsd: 0 },
-  { id: "revision-rounds", label: "3 revision rounds", description: "Post-delivery polish cycles", priceUsd: 0 },
-  { id: "presentation", label: "Defense presentation", description: "Slide deck for oral defense", priceUsd: 0 },
-  { id: "apa-format", label: "APA 7th formatting", description: "Full APA layout & citations", priceUsd: 0 },
-  { id: "ieee-format", label: "IEEE formatting", description: "Full IEEE layout & citations", priceUsd: 0 },
+  { id: "q1-journal", label: "Q1 Journal Fast-Track Placement", description: "Top-quartile Scopus / Web of Science Q1 journal targeting + submission handling", priceUsd: 350, badge: "Most popular" },
+  { id: "q2-journal", label: "Q2 Indexed Journal Guarantee", description: "Second-quartile peer-reviewed journal placement & editorial formatting", priceUsd: 200 },
+  { id: "scopus", label: "Scopus + WoS Dual Indexing Pack", description: "Metadata, keyword density & citation mapping optimized for dual indexing", priceUsd: 180 },
+  { id: "data-analysis", label: "Full Empirical Data & Stats Suite", description: "Python/R experiments, statistical tables, ablation plots & reproducible code", priceUsd: 240, badge: "High impact" },
+  { id: "rush-7d", label: "7-Day Priority Express Delivery", description: "Dedicated senior researcher sprint — full draft delivered in 7 days", priceUsd: 290, badge: "Fastest" },
+  { id: "literature-review", label: "Extended Literature Review (50+ Sources)", description: "Deep peer-reviewed related-work matrix citing 2023–2026 papers", priceUsd: 140 },
+  { id: "methodology", label: "Custom Methodology & Architecture", description: "Full methods blueprint, experimental instruments & validation rubric", priceUsd: 150 },
+  { id: "plagiarism-report", label: "Turnitin + AI-Zero Verification Pack", description: "Official similarity certificate (<3%) + human-style editorial verification", priceUsd: 95 },
+  { id: "coauthor-credit", label: "First-Author Correspondence Kit", description: "Cover letter, reviewer rebuttal templates & ORCID/Google Scholar setup", priceUsd: 160 },
+  { id: "revision-rounds", label: "Unlimited Peer-Review Revisions", description: "Full handling of all journal reviewer comments until final acceptance", priceUsd: 220 },
+  { id: "presentation", label: "Conference Deck & Poster Kit", description: "20-slide defense deck + high-res A0 academic conference poster", priceUsd: 120 },
+  { id: "latex-camera-ready", label: "LaTeX Camera-Ready (IEEE / Springer)", description: "Publication-ready Overleaf source, BibTeX & vector TikZ figures", priceUsd: 110 },
 ];
 
 export const RESEARCH_STRIPE_BUTTON = STRIPE_BUY_BUTTONS.research;
 
-export const RESEARCH_BASE_USD = 800;
+export const RESEARCH_BASE_USD = 750;
 
-/** Flat internship package price — includes all free add-ons. */
+/** Base internship placement price — stacks with optional premium add-ons. */
 export const INTERNSHIP_FLAT_USD = 750;
 export const INTERNSHIP_STRIPE_BUTTON = STRIPE_BUY_BUTTONS.internship;
 
@@ -1197,17 +1208,18 @@ export const INTERNSHIP_EXTRAS: {
   description: string;
   priceUsd: number;
   group: "matching" | "docs" | "speed" | "coaching";
+  badge?: string;
 }[] = [
-  { id: "priority-fast-track", label: "Priority fast track", description: "Jump the queue — first host outreach within 72 hours", priceUsd: 0, group: "speed" },
-  { id: "rush-7d", label: "7-day priority matching", description: "Expedited host shortlist in one week", priceUsd: 0, group: "speed" },
-  { id: "ai-matching", label: "AI role matching", description: "AI-optimized host & role matching against your profile", priceUsd: 0, group: "matching" },
-  { id: "advanced-state-search", label: "Advanced state search", description: "Deep employer scan focused on your selected US state", priceUsd: 0, group: "matching" },
-  { id: "remote", label: "Remote-friendly placement", description: "Prioritize remote or hybrid roles", priceUsd: 0, group: "matching" },
-  { id: "fortune500", label: "Fortune 500 preference", description: "Target large enterprise hosts", priceUsd: 0, group: "matching" },
-  { id: "startup", label: "Startup track", description: "High-growth startup hosts", priceUsd: 0, group: "matching" },
-  { id: "resume", label: "Resume + LinkedIn polish", description: "Professional rewrite package", priceUsd: 0, group: "docs" },
-  { id: "interview-coach", label: "Interview coaching", description: "2 mock interview sessions", priceUsd: 0, group: "coaching" },
-  { id: "visa-letter", label: "CPT/OPT letter support", description: "Documentation guidance for F-1 students", priceUsd: 0, group: "docs" },
+  { id: "fortune500", label: "Fortune 500 / FAANG Priority Lock", description: "Priority placement track targeting top-tier brand-name hosts in your area", priceUsd: 350, group: "matching", badge: "Most popular" },
+  { id: "priority-fast-track", label: "72-Hour Express Placement Sprint", description: "Jump to the front of the queue — direct hiring-manager outreach within 72h", priceUsd: 250, group: "speed", badge: "Fastest" },
+  { id: "eight-week-extension", label: "8-Week Extended Placement Option", description: "Double your placement window from 4 weeks to 8 weeks (2x total internship earnings)", priceUsd: 300, group: "matching", badge: "2x Pay" },
+  { id: "salary-boost-negotiation", label: "Executive Stipend Optimization", description: "Target top-quartile hourly bands ($62–$70/hr+) and signing stipends", priceUsd: 220, group: "matching" },
+  { id: "return-offer-track", label: "Full-Time Return Offer Pathway", description: "Structured midpoint review & manager recommendation letter for permanent conversion", priceUsd: 280, group: "coaching", badge: "Career ROI" },
+  { id: "remote", label: "Hybrid / Remote Flexibility Lock", description: "Guarantee flexible hybrid or remote schedule from your ZIP/postcode", priceUsd: 150, group: "matching" },
+  { id: "resume", label: "Executive Resume + LinkedIn Overhaul", description: "ATS-engineered resume rewrite, portfolio polish & recruiter-ready LinkedIn", priceUsd: 120, group: "docs" },
+  { id: "interview-coach", label: "1:1 Technical & Case Mock Interviews", description: "3 live mock rounds with industry mentors + custom company question bank", priceUsd: 190, group: "coaching" },
+  { id: "visa-letter", label: "CPT / OPT / Co-op Verification Kit", description: "Official offer documentation & university credit paperwork support", priceUsd: 140, group: "docs" },
+  { id: "reference-letter", label: "Verified Senior Mentor Recommendation", description: "Official company letterhead evaluation & LinkedIn endorsement upon completion", priceUsd: 160, group: "docs" },
 ];
 
 export function estimateWeeklySalary(

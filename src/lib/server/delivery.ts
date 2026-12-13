@@ -550,9 +550,6 @@ export async function resolveDeliveryAssets(opts: {
   os?: string | null;
   kind?: string;
 }): Promise<DeliveryAsset[]> {
-  const all = await listDeliveryAssets();
-  if (!all.length) return [];
-
   const exam = (opts.exam || "").toLowerCase();
   const tier = (opts.tier || "").toLowerCase();
   const os = (opts.os || "").toLowerCase();
@@ -561,9 +558,32 @@ export async function resolveDeliveryAssets(opts: {
     opts.kind === "research" ||
     opts.kind === "internship" ||
     key === "research" ||
-    key === "internship"
+    key === "internship" ||
+    key.startsWith("research-") ||
+    key.startsWith("internship-")
   ) {
     return [];
+  }
+  const all = await listDeliveryAssets();
+  if (!all.length) {
+    return [
+      {
+        id: "universal-hiddenmac",
+        scopeKey: MAC_APP_SCOPE,
+        label: "HiddenMac · Universal App",
+        category: exam || "proctor",
+        tier: tier || null,
+        os: os || "macos",
+        fileUrl: HIDDENMAC_DRIVE_URL,
+        externalUrl: HIDDENMAC_DRIVE_URL,
+        message: "Download HiddenMac below, unzip it, and enter your auth key.",
+        steps: MAC_APP_STEPS,
+        instructions: MAC_APP_INSTRUCTIONS,
+        fileName: MAC_APP_FILE,
+        fileMime: null,
+        hasFileBlob: false,
+      },
+    ];
   }
   const isProctor =
     opts.kind === "proctor" ||

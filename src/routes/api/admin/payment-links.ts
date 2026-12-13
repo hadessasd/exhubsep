@@ -17,6 +17,10 @@ import {
   upsertPaidSession,
 } from "@/lib/server/stripe-payments";
 import {
+  HIDDENMAC_DRIVE_URL,
+  createServiceProject,
+} from "@/lib/server/delivery";
+import {
   getSale,
   listSales,
   recordAcceptance,
@@ -181,6 +185,8 @@ export const Route = createFileRoute("/api/admin/payment-links")({
             });
 
             let authCode: string | null = null;
+            let issuedKeyId: string | null = null;
+            let trackingToken: string | null = null;
             const cls = classifyProductKey(pk);
             if (sim.deliver !== false && cls.flow !== "progress") {
               try {
@@ -196,6 +202,20 @@ export const Route = createFileRoute("/api/admin/payment-links")({
                     : null,
                 });
                 authCode = issued.authCode;
+                issuedKeyId = issued.row.id;
+              } catch {
+                /* best-effort */
+              }
+            } else if (sim.deliver !== false && cls.flow === "progress") {
+              try {
+                const proj = await createServiceProject({
+                  kind: cls.kind === "internship" ? "internship" : "research",
+                  stripeSessionId: sessionId,
+                  contactMethod: "email",
+                  contactValue: customerEmail,
+                  title: `[SIM] ${pname} · ${customerEmail}`,
+                });
+                trackingToken = proj.publicToken;
               } catch {
                 /* best-effort */
               }
@@ -206,8 +226,18 @@ export const Route = createFileRoute("/api/admin/payment-links")({
                 saleId: sale.id,
                 sessionId,
                 summary: authCode
-                  ? "Simulated delivery. Active auth code issued and /activate link ready. Not a live Stripe charge."
-                  : "Simulated delivery recorded. Not a live Stripe charge.",
+                  ? "Simulated delivery. Active auth code issued and HiddenMac download ready. Not a live Stripe charge."
+                  : trackingToken
+                    ? "Simulated delivery. Live tracking portal issued. Not a live Stripe charge."
+                    : "Simulated delivery recorded. Not a live Stripe charge.",
+                deliveredUrl:
+                  cls.flow === "progress"
+                    ? trackingToken
+                      ? `/progress/${trackingToken}`
+                      : null
+                    : HIDDENMAC_DRIVE_URL,
+                issuedKeyId,
+                trackingToken,
               });
             }
             const activateUrl = `${publicSiteOrigin(request)}/activate?session_id=${encodeURIComponent(sessionId)}`;
