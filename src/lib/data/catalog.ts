@@ -789,20 +789,21 @@ export const PRODUCTS: Product[] = [
     name: "Internship placement",
     category: "internship",
     priceUsd: 750,
-    shortDescription: "Guaranteed paid internship placement starting at $750 + live tracking",
+    shortDescription:
+      "Premium guaranteed paid internships ($57+/hr · 4–8 weeks) via direct hiring-manager introductions, resume & certification elevation, and live order tracking.",
     longDescription:
-      "Guaranteed internship matching across US, Canada, Australia, and UK starting at $750. Auto-matches nearest top employers with $57.60/hr+ pay estimates and live order tracking.",
+      "Premium executive internship placement across the US, Canada, Australia, and UK starting at $750. Includes live location host matching, optional Resume Enhancer + verified certifications, warm employer introductions, and private milestone tracking.",
     features: [
-      "Starts at $750 · dynamic add-on builder",
-      "US, Canada, Australia & UK auto-matcher",
-      "Est. $57.60/hr+ · 4-week pay calculator",
-      "Live order tracking portal included",
+      "Starts at $750 · $57+/hr paid roles (4–8 weeks)",
+      "Live ZIP/postcode search across US, CA, AU & UK",
+      "Optional Resume Enhancer + verified certifications",
+      "Direct insider network + live order tracking",
     ],
     giftCardUrl: GIFT_CARD_CHECKOUT_URL,
     seoTitle: powerSeoTitle("Internship placement", 750, "Internships"),
     seoDescription: powerSeoDesc(
       "Internship placement",
-      "Guaranteed internship placement starting at $750.",
+      "Guaranteed paid internship placement starting at $750.",
       750,
     ),
     seoKeywords: ["internship", "paid internship", "ExamHub", String(YEAR)],
@@ -1210,16 +1211,16 @@ export const INTERNSHIP_EXTRAS: {
   group: "matching" | "docs" | "speed" | "coaching";
   badge?: string;
 }[] = [
-  { id: "fortune500", label: "Fortune 500 / FAANG Priority Lock", description: "Priority placement track targeting top-tier brand-name hosts in your area", priceUsd: 350, group: "matching", badge: "Most popular" },
-  { id: "priority-fast-track", label: "72-Hour Express Placement Sprint", description: "Jump to the front of the queue — direct hiring-manager outreach within 72h", priceUsd: 250, group: "speed", badge: "Fastest" },
-  { id: "eight-week-extension", label: "8-Week Extended Placement Option", description: "Double your placement window from 4 weeks to 8 weeks (2x total internship earnings)", priceUsd: 300, group: "matching", badge: "2x Pay" },
-  { id: "salary-boost-negotiation", label: "Executive Stipend Optimization", description: "Target top-quartile hourly bands ($62–$70/hr+) and signing stipends", priceUsd: 220, group: "matching" },
-  { id: "return-offer-track", label: "Full-Time Return Offer Pathway", description: "Structured midpoint review & manager recommendation letter for permanent conversion", priceUsd: 280, group: "coaching", badge: "Career ROI" },
-  { id: "remote", label: "Hybrid / Remote Flexibility Lock", description: "Guarantee flexible hybrid or remote schedule from your ZIP/postcode", priceUsd: 150, group: "matching" },
-  { id: "resume", label: "Executive Resume + LinkedIn Overhaul", description: "ATS-engineered resume rewrite, portfolio polish & recruiter-ready LinkedIn", priceUsd: 120, group: "docs" },
-  { id: "interview-coach", label: "1:1 Technical & Case Mock Interviews", description: "3 live mock rounds with industry mentors + custom company question bank", priceUsd: 190, group: "coaching" },
-  { id: "visa-letter", label: "CPT / OPT / Co-op Verification Kit", description: "Official offer documentation & university credit paperwork support", priceUsd: 140, group: "docs" },
-  { id: "reference-letter", label: "Verified Senior Mentor Recommendation", description: "Official company letterhead evaluation & LinkedIn endorsement upon completion", priceUsd: 160, group: "docs" },
+  { id: "resume", label: "Resume Enhancer + Verified Certifications", description: "Executive resume rebuild, industry certifications added, and recruiter-ready LinkedIn optimization.", priceUsd: 180, group: "docs", badge: "Recommended" },
+  { id: "fortune500", label: "Fortune 500 / FAANG Priority Access", description: "Warm direct introductions to top global tech, finance, and consulting teams near you.", priceUsd: 350, group: "matching", badge: "Most popular" },
+  { id: "eight-week-extension", label: "8-Week Extended Placement (2x Pay)", description: "Extend your placement from 4 weeks ($9,120+) to 8 weeks ($18,240+ at 8 hrs/day).", priceUsd: 300, group: "matching", badge: "2x Earnings" },
+  { id: "priority-fast-track", label: "72-Hour Express Placement Sprint", description: "Move to the front of the queue — hiring-manager outreach begins within 72 hours.", priceUsd: 250, group: "speed", badge: "Fastest" },
+  { id: "return-offer-track", label: "Full-Time Return Offer Pathway", description: "Midpoint performance coaching + senior evaluation to maximize permanent job offers.", priceUsd: 280, group: "coaching" },
+  { id: "salary-boost-negotiation", label: "Top-Band Hourly Rate Targeting", description: "Focus outreach on $65–$75/hr+ partner teams and signing stipends.", priceUsd: 220, group: "matching" },
+  { id: "interview-coach", label: "1:1 Insider Mock Interviews", description: "3 live prep sessions covering technical, case, and behavioral rounds.", priceUsd: 190, group: "coaching" },
+  { id: "remote", label: "Hybrid / Remote Flexibility Lock", description: "Prioritize hybrid or remote-friendly host offices near your postal code.", priceUsd: 150, group: "matching" },
+  { id: "visa-letter", label: "CPT / OPT / Co-op Credit Kit", description: "Official offer letter & university academic credit documentation support.", priceUsd: 140, group: "docs" },
+  { id: "reference-letter", label: "Senior Manager Recommendation Letter", description: "Official letterhead endorsement and LinkedIn recommendation upon completion.", priceUsd: 160, group: "docs" },
 ];
 
 export function estimateWeeklySalary(

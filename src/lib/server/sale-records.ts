@@ -38,6 +38,7 @@ export type SaleRecord = {
   clientScreen: string | null;
   tosViewedAt: string | null;
   tosSha256: string | null;
+  digitalSignature: string | null;
   addons: SaleAddonItem[];
   paymentMethod: string;
   deliveredUrl: string | null;
@@ -181,6 +182,7 @@ CREATE TABLE IF NOT EXISTS sale_records (
   client_screen TEXT,
   tos_viewed_at TIMESTAMPTZ,
   tos_sha256 TEXT,
+  digital_signature TEXT,
   addons_json TEXT,
   payment_method TEXT DEFAULT 'stripe',
   delivered_url TEXT,
@@ -213,6 +215,7 @@ CREATE TABLE IF NOT EXISTS sale_records (
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS client_screen TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS tos_viewed_at TIMESTAMPTZ`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS tos_sha256 TEXT`,
+      `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS digital_signature TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS addons_json TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'stripe'`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS delivered_url TEXT`,
@@ -279,6 +282,7 @@ function rowToSale(r: Record<string, unknown>): SaleRecord {
     clientScreen: (r.client_screen as string) ?? null,
     tosViewedAt: iso(r.tos_viewed_at),
     tosSha256: (r.tos_sha256 as string) ?? (termsText ? sha256Hex(termsText) : null),
+    digitalSignature: (r.digital_signature as string) ?? null,
     addons: parseAddons(r.addons_json),
     paymentMethod: String(r.payment_method ?? "stripe"),
     deliveredUrl: (r.delivered_url as string) ?? null,
@@ -326,6 +330,7 @@ export async function recordAcceptance(input: {
   clientPlatform?: string | null;
   clientScreen?: string | null;
   tosViewedAt?: string | null;
+  digitalSignature?: string | null;
   addons?: SaleAddonItem[] | null;
   paymentMethod?: string | null;
   simulated?: boolean;
@@ -360,7 +365,7 @@ export async function recordAcceptance(input: {
       customer_email, customer_name, contact_info,
       geo_country, geo_region, geo_city,
       accept_language, client_timezone, client_platform, client_screen,
-      tos_viewed_at, tos_sha256, addons_json, payment_method,
+      tos_viewed_at, tos_sha256, digital_signature, addons_json, payment_method,
       status, simulated
     ) VALUES (
       ${id}, ${number}, ${TERMS_VERSION}, ${termsText}, ${acceptedAt},
@@ -377,7 +382,9 @@ export async function recordAcceptance(input: {
       ${(input.clientTimezone || "").trim().slice(0, 80) || null},
       ${(input.clientPlatform || "").trim().slice(0, 80) || null},
       ${(input.clientScreen || "").trim().slice(0, 40) || null},
-      ${tosViewedAt}, ${tosSha256}, ${addonsJson},
+      ${tosViewedAt}, ${tosSha256},
+      ${(input.digitalSignature || "").trim().slice(0, 140) || null},
+      ${addonsJson},
       ${(input.paymentMethod || "stripe").trim().slice(0, 32)},
       'accepted', ${input.simulated === true}
     )
@@ -706,6 +713,7 @@ export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence
     ["Payment Status", isSalePaid(sale) ? `PAID · ${sale.status.toUpperCase()}` : sale.status.toUpperCase()],
     ["Payment Method", sale.paymentMethod.toUpperCase()],
     ["Customer Name", sale.customerName || "—"],
+    ["Digital Signature", sale.digitalSignature ? `${sale.digitalSignature} (signed ${when(sale.acceptedAt)})` : "—"],
     ["Customer Email", sale.customerEmail || "—"],
     ["Contact", sale.contactInfo || "—"],
     ["Paid At (UTC)", when(sale.paidAt)],

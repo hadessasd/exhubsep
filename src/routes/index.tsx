@@ -402,7 +402,7 @@ function HomePage() {
                             Internships
                           </h3>
                           <p className="mt-1 text-sm leading-relaxed text-fg-muted">
-                            Starts at $750 · US, Canada, Australia &amp; UK auto-matcher · est. $57.60/hr+ &amp; live tracking.
+                            Starts at $750 · Guaranteed $57+/hr paid roles (4–8 wks), Resume Enhancer + certifications, live ZIP search &amp; tracking.
                           </p>
                         </div>
                       </div>

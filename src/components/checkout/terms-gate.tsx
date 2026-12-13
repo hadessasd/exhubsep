@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, FileText, ShieldCheck, X } from "lucide-react";
+import { CheckCircle2, FileText, PenTool, ShieldCheck, X } from "lucide-react";
 import { TERMS_PARAGRAPHS, TERMS_TITLE, TERMS_VERSION } from "@/lib/terms";
 import type { Product } from "@/lib/data/catalog";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,7 @@ export function TermsGate({
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [contactInfo, setContactInfo] = useState("");
+  const [digitalSignature, setDigitalSignature] = useState("");
   const [busy, setBusy] = useState(false);
 
   const effectivePriceUsd =
@@ -60,15 +61,19 @@ export function TermsGate({
 
   async function accept() {
     if (!customerName.trim()) {
-      toast.error("Enter your full name for the purchase receipt");
+      toast.error("Enter your full name to continue");
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) {
       toast.error("Enter a valid email address for receipt & delivery");
       return;
     }
+    if (digitalSignature.trim().length < 2) {
+      toast.error("Type your full name as your digital signature");
+      return;
+    }
     if (!checked) {
-      toast.error("Please tick the Terms of Service checkbox first");
+      toast.error("Please accept the Terms of Service first");
       return;
     }
     setBusy(true);
@@ -99,6 +104,7 @@ export function TermsGate({
           clientPlatform,
           clientScreen,
           tosViewedAt,
+          digitalSignature: digitalSignature.trim(),
           addons: addons && addons.length ? addons : undefined,
           paymentMethod: paymentMethod || "stripe",
         }),
@@ -106,7 +112,7 @@ export function TermsGate({
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Could not record acceptance");
       onAccepted(data.saleId);
-      toast.success("Details & Terms saved — payment unlocked");
+      toast.success("Signature & Terms recorded — proceed to payment");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not record acceptance");
     } finally {
@@ -114,16 +120,22 @@ export function TermsGate({
     }
   }
 
+  const readyToSign =
+    Boolean(customerName.trim()) &&
+    Boolean(customerEmail.trim()) &&
+    digitalSignature.trim().length >= 2 &&
+    checked;
+
   return (
     <section className="rounded-2xl border border-border bg-bg-soft/50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Buyer Info &amp; Terms
+            Buyer Details, Digital Signature &amp; Terms
           </p>
           <p className="mt-0.5 text-xs text-fg-muted">
-            Required for your verified post-purchase receipt ({formatUsd(effectivePriceUsd)}).
+            Sign &amp; accept Terms to unlock payment ({formatUsd(effectivePriceUsd)}).
           </p>
         </div>
         <button
@@ -132,18 +144,25 @@ export function TermsGate({
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:border-primary/50 hover:bg-primary-soft/50"
         >
           <FileText className="h-3.5 w-3.5" />
-          View Terms of Service
+          Terms of Service
         </button>
       </div>
 
       {agreementId ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs text-emerald-900">
-          <span className="flex items-center gap-1.5 font-semibold">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            Terms accepted &amp; buyer details recorded ({customerName || customerEmail || "saved"}).
-          </span>
-          <span className="text-[11px] text-emerald-700">
-            Receipt unlocks automatically after payment
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-3 text-xs text-emerald-900">
+          <div className="space-y-0.5">
+            <p className="flex items-center gap-1.5 font-semibold">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              Signed &amp; accepted by {customerName || customerEmail || "buyer"}
+            </p>
+            {digitalSignature ? (
+              <p className="pl-5.5 font-serif text-sm italic text-emerald-800">
+                /s/ {digitalSignature}
+              </p>
+            ) : null}
+          </div>
+          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+            Payment Unlocked
           </span>
         </div>
       ) : (
@@ -160,7 +179,7 @@ export function TermsGate({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Email for receipt &amp; delivery *</Label>
+              <Label className="text-xs">Email for receipt &amp; tracking *</Label>
               <Input
                 type="email"
                 value={customerEmail}
@@ -172,14 +191,39 @@ export function TermsGate({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <Label className="text-xs">Telegram / Discord / Phone (optional)</Label>
-            <Input
-              value={contactInfo}
-              onChange={(e) => setContactInfo(e.target.value)}
-              placeholder="@handle or phone for fast support"
-            />
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-xs">Phone / Telegram / Discord (optional)</Label>
+              <Input
+                value={contactInfo}
+                onChange={(e) => setContactInfo(e.target.value)}
+                placeholder="@handle or phone"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="flex items-center gap-1 text-xs">
+                <PenTool className="h-3 w-3 text-primary" />
+                Digital Signature (type full name) *
+              </Label>
+              <Input
+                value={digitalSignature}
+                onChange={(e) => setDigitalSignature(e.target.value)}
+                placeholder="Type your signature"
+                required
+              />
+            </div>
           </div>
+
+          {digitalSignature.trim() ? (
+            <div className="flex items-center justify-between rounded-xl border border-dashed border-primary/35 bg-surface px-3.5 py-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                Signature Preview
+              </span>
+              <span className="font-serif text-lg italic text-fg">
+                {digitalSignature}
+              </span>
+            </div>
+          ) : null}
 
           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-surface/80 p-3 text-xs leading-relaxed text-fg sm:text-sm">
             <input
@@ -201,17 +245,17 @@ export function TermsGate({
               >
                 Terms of Service
               </button>{" "}
-              (v{TERMS_VERSION}) for electronic digital delivery and billing verification.
+              (v{TERMS_VERSION}) and confirm my digital signature above.
             </span>
           </label>
 
           <button
             type="button"
-            disabled={busy || !checked || !customerName.trim() || !customerEmail.trim()}
+            disabled={busy || !readyToSign}
             onClick={() => void accept()}
             className="w-full rounded-xl bg-fg px-4 py-2.5 text-sm font-semibold text-surface transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {busy ? "Saving details & acceptance…" : "Accept Terms & Unlock Payment"}
+            {busy ? "Recording signature & acceptance…" : "Sign, Accept Terms & Proceed to Pay"}
           </button>
         </div>
       )}

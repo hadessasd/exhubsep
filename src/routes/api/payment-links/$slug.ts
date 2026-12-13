@@ -195,6 +195,7 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
             clientPlatform?: string;
             clientScreen?: string;
             tosViewedAt?: string | null;
+            digitalSignature?: string | null;
             addons?: SaleAddonItem[];
             addonIds?: string[];
             paymentMethod?: string;
@@ -232,6 +233,7 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
               clientPlatform: body.clientPlatform || null,
               clientScreen: body.clientScreen || null,
               tosViewedAt: body.tosViewedAt || null,
+              digitalSignature: body.digitalSignature || null,
               addons: Array.isArray(body.addons) ? body.addons : null,
               paymentMethod: body.paymentMethod || "stripe",
             });
