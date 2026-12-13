@@ -9,13 +9,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  DollarSign,
   Loader2,
   MapPin,
   Search,
   ShieldCheck,
-  Sparkles,
-  TrendingUp,
 } from "lucide-react";
 import { Shell } from "@/components/layout/shell";
 import {
@@ -26,19 +23,20 @@ import {
 } from "@/lib/data/catalog";
 import {
   SUPPORTED_INTERNSHIP_COUNTRIES,
-  findClosestInternshipHosts,
+  getLocationCenter,
   lookupPostalLocation,
+  searchLiveNearbyEmployers,
+  type HostPlacementMatch,
   type ResolvedPostalLocation,
   type SupportedCountryId,
 } from "@/lib/data/internship-matcher";
+import { NearbyEmployersMap } from "@/components/internships/nearby-employers-map";
 import { cn, formatUsd } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
-import { toast } from "sonner";
 
 export const Route = createFileRoute("/internships")({
   component: InternshipsPage,
@@ -50,7 +48,7 @@ export const Route = createFileRoute("/internships")({
       {
         name: "description",
         content:
-          "Premium guaranteed paid internships starting at $57/hr (4–8 weeks) across the US, Canada, Australia, and UK. Live ZIP employer search, Resume Enhancer + certifications, and live order tracking.",
+          "Executive guaranteed paid internships starting at $57/hr (4–8 weeks) across the US, Canada, Australia, and UK. Live nearby employer map, complimentary CV & Resume Enhancer, and live order tracking.",
       },
     ],
   }),
@@ -58,8 +56,8 @@ export const Route = createFileRoute("/internships")({
 
 const WIZARD_STEPS = [
   { num: 1, label: "Location & Field" },
-  { num: 2, label: "Nearby Companies" },
-  { num: 3, label: "Upgrades & Resume" },
+  { num: 2, label: "Nearby Map" },
+  { num: 3, label: "CV & Upgrades" },
   { num: 4, label: "Sign & Pay" },
 ] as const;
 
@@ -138,8 +136,13 @@ function InternshipsPage() {
   const [fieldId, setFieldId] = useState<string>("software-engineering");
   const [resolvedLoc, setResolvedLoc] = useState<ResolvedPostalLocation | null>(null);
   const [searchingLoc, setSearchingLoc] = useState(false);
+
+  // Live nearby employer search state for Step 2
+  const [matches, setMatches] = useState<HostPlacementMatch[]>([]);
+  const [loadingMatches, setLoadingMatches] = useState(false);
   const [selectedHostId, setSelectedHostId] = useState<string>("");
-  // Pre-highlight none or let user pick cleanly (Resume Enhancer sits at #1 Recommended!)
+
+  // CV & Resume Enhancer ($0 Free) is auto-selected by default
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>(["resume"]);
 
   useEffect(() => {
@@ -149,7 +152,7 @@ function InternshipsPage() {
     setResolvedLoc(null);
   }, [country, region]);
 
-  // Live postal / ZIP lookup as customer enters their postal code
+  // Live postal / ZIP lookup popup as the user types (completely optional)
   useEffect(() => {
     const clean = postalCode.trim();
     if (clean.length < 3) {
@@ -172,24 +175,44 @@ function InternshipsPage() {
       } else {
         setResolvedLoc(null);
       }
-    }, 360);
+    }, 320);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
   }, [countryId, postalCode, country.regions, region]);
 
-  const matches = useMemo(
-    () =>
-      findClosestInternshipHosts({
-        countryId,
-        region,
-        postalCode,
-        fieldId,
-        resolvedLocation: resolvedLoc,
-      }),
-    [countryId, region, postalCode, fieldId, resolvedLoc],
+  const mapCenter = useMemo(
+    () => getLocationCenter(countryId, region, resolvedLoc),
+    [countryId, region, resolvedLoc],
   );
+
+  // Fetch literal nearby places whenever entering Step 2 or changing location/field while on Step 2
+  useEffect(() => {
+    if (step !== 2) return;
+    let cancelled = false;
+    setLoadingMatches(true);
+    void searchLiveNearbyEmployers({
+      countryId,
+      region,
+      postalCode,
+      fieldId,
+      resolvedLocation: resolvedLoc,
+    })
+      .then((list) => {
+        if (cancelled) return;
+        setMatches(list);
+        setSelectedHostId((prev) =>
+          list.some((m) => m.id === prev) ? prev : list[0]?.id || "",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMatches(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, countryId, region, postalCode, fieldId, resolvedLoc]);
 
   const activeHost = useMemo(
     () => matches.find((m) => m.id === selectedHostId) || matches[0] || null,
@@ -206,6 +229,11 @@ function InternshipsPage() {
         }),
       ),
     [selectedAddonIds],
+  );
+
+  const paidAddonsCount = useMemo(
+    () => selectedAddons.filter((a) => a.priceUsd > 0).length,
+    [selectedAddons],
   );
 
   const addonsTotalUsd = useMemo(
@@ -226,7 +254,7 @@ function InternshipsPage() {
       `Location: ${locLabel}`,
       `Work Track: ${activeField.label}`,
       activeHost
-        ? `Target Employer: ${activeHost.company} (${activeHost.hubCity}, ~${activeHost.distanceValue} ${activeHost.distanceUnit}) · Est. $${activeHost.hourlyUsd.toFixed(2)}/hr ($${activeHost.fourWeekTotalUsd.toLocaleString()}/4 wks @ 8h/day)`
+        ? `Selected Nearby Company: ${activeHost.company} (${activeHost.hubCity}, ${activeHost.distanceValue} ${activeHost.distanceUnit} away) · Est. $${activeHost.hourlyUsd.toFixed(2)}/hr ($${activeHost.fourWeekTotalUsd.toLocaleString()}/4 wks @ 8h/day)`
         : null,
     ]
       .filter(Boolean)
@@ -256,12 +284,8 @@ function InternshipsPage() {
     );
   }
 
-  async function handleStep1Next() {
-    if (!postalCode.trim()) {
-      toast.error(`Enter your ${country.postalLabel} so we can search companies near you`);
-      return;
-    }
-    if (!resolvedLoc && !searchingLoc) {
+  async function handleStep1Continue() {
+    if (postalCode.trim() && !resolvedLoc && !searchingLoc) {
       setSearchingLoc(true);
       const found = await lookupPostalLocation(countryId, postalCode.trim(), region);
       setSearchingLoc(false);
@@ -281,36 +305,38 @@ function InternshipsPage() {
   return (
     <Shell isAdmin={isAdmin}>
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
-        {/* Short, Crisp Product Overview */}
-        <div className="mb-6 rounded-3xl border border-border bg-gradient-to-br from-primary-soft/60 via-surface to-surface p-5 shadow-xs sm:p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="accent">Premium Placement Service</Badge>
-            <Badge variant="outline">Starting at $57/hr · 4–8 Weeks</Badge>
-            <Badge variant="outline">Base {formatUsd(INTERNSHIP_FLAT_USD)}</Badge>
+        {/* Refined Monochrome Executive Header */}
+        <div className="mb-6 rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-7">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-fg-muted">
+            <span className="rounded-md bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+              ExamHub.shop
+            </span>
+            <span>Starting at $57/hr · 4–8 Weeks</span>
+            <span>·</span>
+            <span>Base {formatUsd(INTERNSHIP_FLAT_USD)} · Free CV Enhancer</span>
           </div>
-          <h1 className="mt-2.5 font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
-            ExamHub.shop Guaranteed Paid Internships
+          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl">
+            Guaranteed Paid Internship Placement
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
-            We elevate your resume with verified certifications, connect you
-            directly with our hiring-manager network across the US, Canada,
-            Australia &amp; UK, and place you in guaranteed 4–8 week roles
-            starting at <strong>$57/hr</strong> (<strong>$9,120–$18,240+</strong>{" "}
-            at 8 hrs/day) — complete with live order tracking.
+            White-glove internship placement across the US, Canada, Australia,
+            and the UK. Includes our complimentary CV &amp; Resume Enhancer with
+            certifications, direct hiring-manager introductions, live nearby
+            employer mapping, and private milestone tracking.
           </p>
         </div>
 
-        {/* Clean Step-by-Step Progress Bar */}
+        {/* Clean Step-by-Step Progress Bar (Monochrome Executive) */}
         <div className="mb-6 rounded-2xl border border-border bg-surface p-4 shadow-xs">
-          <div className="mb-2.5 flex items-center justify-between text-xs font-bold">
-            <span className="text-primary">
-              Step {step} of 4 · {WIZARD_STEPS[step - 1]!.label}
+          <div className="mb-2 flex items-center justify-between text-xs font-semibold">
+            <span className="text-fg">
+              Step {step} of 4 — {WIZARD_STEPS[step - 1]!.label}
             </span>
-            <span className="text-fg-muted">{progressPct}% complete</span>
+            <span className="font-mono text-fg-muted">{progressPct}%</span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-bg-soft">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-primary transition-all duration-500"
+              className="h-full rounded-full bg-slate-900 transition-all duration-500"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -329,20 +355,20 @@ function InternshipsPage() {
                   className={cn(
                     "flex items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition sm:text-xs",
                     current
-                      ? "bg-primary-soft text-primary ring-1 ring-primary/30"
+                      ? "bg-slate-900 text-white"
                       : done
-                        ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                        : "text-muted opacity-65",
+                        ? "bg-slate-100 text-slate-900 hover:bg-slate-200"
+                        : "text-muted opacity-60",
                   )}
                 >
                   <span
                     className={cn(
                       "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
                       done
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-slate-900 text-white"
                         : current
-                          ? "bg-primary text-primary-fg"
-                          : "bg-border text-fg-muted",
+                          ? "bg-white text-slate-900"
+                          : "bg-slate-200 text-slate-600",
                     )}
                   >
                     {done ? <Check className="h-2.5 w-2.5" /> : s.num}
@@ -354,18 +380,18 @@ function InternshipsPage() {
           </div>
         </div>
 
-        {/* STEP 1: Country, State, Live ZIP Search & Work Type */}
+        {/* STEP 1: Country, State, Optional Live ZIP Popup & Work Type */}
         {step === 1 ? (
-          <Card className="comic-panel bg-surface">
+          <Card className="border-border bg-surface shadow-xs">
             <CardContent className="space-y-6 p-5 sm:p-7">
               <div>
-                <h2 className="flex items-center gap-2 font-display text-xl font-bold text-fg">
-                  <MapPin className="h-5 w-5 text-primary" />
-                  Where are you located?
+                <h2 className="flex items-center gap-2 font-display text-lg font-bold text-fg sm:text-xl">
+                  <MapPin className="h-5 w-5 text-slate-900" />
+                  1. Location &amp; Work Track
                 </h2>
                 <p className="mt-1 text-xs text-fg-muted sm:text-sm">
-                  Select your country and postal code — we perform a live search
-                  to find the closest top-paying employers near you.
+                  Choose your country and region. Adding your postal code is
+                  optional, but unlocks street-level nearby company mapping.
                 </p>
               </div>
 
@@ -376,10 +402,10 @@ function InternshipsPage() {
                     type="button"
                     onClick={() => setCountryId(c.id)}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-bold transition sm:text-sm",
+                      "flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold transition sm:text-sm",
                       countryId === c.id
-                        ? "border-primary bg-primary text-primary-fg shadow-sm"
-                        : "border-border bg-bg-soft/50 text-fg hover:border-primary/50",
+                        ? "border-slate-900 bg-slate-900 text-white shadow-xs"
+                        : "border-border bg-surface text-fg hover:border-slate-400",
                     )}
                   >
                     <CrispFlagSvg code={c.id} />
@@ -411,8 +437,9 @@ function InternshipsPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">
-                    {country.postalLabel} *
+                  <Label className="flex items-center justify-between text-xs font-semibold">
+                    <span>{country.postalLabel}</span>
+                    <span className="font-normal text-muted">Optional</span>
                   </Label>
                   <div className="relative">
                     <Input
@@ -422,27 +449,38 @@ function InternshipsPage() {
                       className="h-11 rounded-xl pr-9"
                     />
                     {searchingLoc ? (
-                      <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-primary" />
+                      <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-slate-700" />
                     ) : resolvedLoc?.liveVerified ? (
-                      <CheckCircle2 className="absolute right-3 top-3 h-4 w-4 text-emerald-600" />
+                      <CheckCircle2 className="absolute right-3 top-3 h-4 w-4 text-emerald-700" />
                     ) : null}
                   </div>
+
+                  {/* Live ZIP Confirmation Popup Card */}
                   {resolvedLoc?.liveVerified ? (
-                    <p className="text-xs font-semibold text-emerald-700">
-                      Live location found: {resolvedLoc.city}, {resolvedLoc.state}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-muted">
-                      Used to calculate live distance to nearby offices &amp; local pay bands.
-                    </p>
-                  )}
+                    <div className="mt-2 flex items-start justify-between gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs shadow-xs">
+                      <div className="flex items-start gap-2">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-900" />
+                        <div>
+                          <p className="font-semibold text-slate-900">
+                            {resolvedLoc.city}, {resolvedLoc.state} ({resolvedLoc.postalCode})
+                          </p>
+                          <p className="text-[11px] text-slate-600">
+                            Exact area pin ready — nearby employers will appear on the map next.
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        Verified
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
               <div className="border-t border-border pt-5">
-                <h3 className="flex items-center gap-2 font-display text-lg font-bold text-fg">
-                  <Briefcase className="h-5 w-5 text-primary" />
-                  Select your desired work type
+                <h3 className="flex items-center gap-2 font-display text-base font-bold text-fg">
+                  <Briefcase className="h-4 w-4 text-slate-900" />
+                  Select work field
                 </h3>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {INTERNSHIP_FIELDS.map((field) => {
@@ -458,8 +496,8 @@ function InternshipsPage() {
                         className={cn(
                           "rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition",
                           active
-                            ? "border-primary bg-primary-soft text-primary ring-1 ring-primary/30"
-                            : "border-border bg-bg-soft/40 text-fg hover:border-primary/40",
+                            ? "border-slate-900 bg-slate-900 text-white"
+                            : "border-border bg-surface text-fg hover:border-slate-400",
                         )}
                       >
                         {field.label}
@@ -473,11 +511,11 @@ function InternshipsPage() {
                 <Button
                   type="button"
                   size="lg"
-                  className="w-full sm:w-auto"
-                  onClick={() => void handleStep1Next()}
+                  className="w-full bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
+                  onClick={() => void handleStep1Continue()}
                 >
                   <Search className="h-4 w-4" />
-                  Search Nearby Companies &amp; Continue
+                  View Nearby Companies on Map
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -485,60 +523,71 @@ function InternshipsPage() {
           </Card>
         ) : null}
 
-        {/* STEP 2: Live Nearby Companies + 4–8 Week Pay Calculator */}
+        {/* STEP 2: Interactive Live Map + Literal Nearby Employers + Earnings */}
         {step === 2 ? (
-          <Card className="comic-panel bg-surface">
+          <Card className="border-border bg-surface shadow-xs">
             <CardContent className="space-y-5 p-5 sm:p-7">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Live Search Results ·{" "}
-                    {resolvedLoc?.liveVerified
-                      ? `${resolvedLoc.city}, ${resolvedLoc.state}`
-                      : `${region} (${postalCode.trim()})`}
-                  </span>
-                  <h2 className="mt-2 font-display text-xl font-bold text-fg">
-                    Closest Top Employers for {activeField.label}
+                  <p className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
+                    Live Map &amp; Local Employer Search
+                  </p>
+                  <h2 className="mt-0.5 font-display text-lg font-bold text-fg sm:text-xl">
+                    {activeField.label} Near {mapCenter.label}
                   </h2>
-                  <p className="mt-0.5 text-xs text-fg-muted sm:text-sm">
-                    Select your preferred #1 target employer. Pay estimates assume
-                    8 hours/day (5 days/week).
+                  <p className="mt-0.5 text-xs text-fg-muted">
+                    Click any pin on the map or company card below to select your
+                    preferred local placement target.
                   </p>
                 </div>
+                <span className="rounded-md border border-border bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                  {loadingMatches
+                    ? "Searching…"
+                    : `${matches.length} nearby places found`}
+                </span>
               </div>
 
-              {/* Crisp Earnings Summary Strip */}
+              {/* Interactive OpenStreetMap with exact ZIP pin + numbered nearby company pins */}
+              <NearbyEmployersMap
+                centerLat={mapCenter.lat}
+                centerLng={mapCenter.lng}
+                locationLabel={mapCenter.label}
+                matches={matches}
+                selectedId={activeHost?.id || null}
+                onSelect={setSelectedHostId}
+                loading={loadingMatches}
+              />
+
+              {/* Clean Executive Earnings Summary Bar (8 hrs/day) */}
               {activeHost ? (
-                <div className="rounded-2xl bg-slate-950 p-4 text-white">
+                <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-white">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-1.5 font-bold text-emerald-400">
-                      <TrendingUp className="h-4 w-4" />
+                    <span className="font-semibold text-slate-200">
                       Estimated Earnings · {activeHost.company}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px]">
-                      <Clock className="h-3 w-3" />8 hrs/day · 40 hrs/week
+                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                      <Clock className="h-3 w-3" />8 hrs/day · 5 days/week
                     </span>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2.5 text-center sm:text-left">
-                    <div className="rounded-xl bg-white/10 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-300">
-                        Hourly Rate
+                  <div className="mt-3 grid grid-cols-3 gap-2.5">
+                    <div className="rounded-xl bg-white/5 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                        Hourly Pay
                       </p>
                       <p className="mt-0.5 font-display text-lg font-bold sm:text-xl">
                         ${activeHost.hourlyUsd.toFixed(2)}/hr
                       </p>
                     </div>
-                    <div className="rounded-xl bg-emerald-500/20 p-3 ring-1 ring-emerald-400/40">
-                      <p className="text-[10px] uppercase tracking-wider text-emerald-200">
+                    <div className="rounded-xl border border-white/15 bg-white/10 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-300">
                         4 Weeks (160h)
                       </p>
-                      <p className="mt-0.5 font-display text-lg font-bold text-emerald-300 sm:text-xl">
+                      <p className="mt-0.5 font-display text-lg font-bold text-white sm:text-xl">
                         {formatUsd(activeHost.fourWeekTotalUsd)}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-white/10 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-300">
+                    <div className="rounded-xl bg-white/5 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">
                         8 Weeks (320h)
                       </p>
                       <p className="mt-0.5 font-display text-lg font-bold sm:text-xl">
@@ -549,70 +598,74 @@ function InternshipsPage() {
                 </div>
               ) : null}
 
-              {/* Matched Companies List */}
-              <div className="space-y-2.5">
-                {matches.map((match, idx) => {
-                  const picked = activeHost?.id === match.id;
-                  return (
-                    <button
-                      key={match.id}
-                      type="button"
-                      onClick={() => setSelectedHostId(match.id)}
-                      className={cn(
-                        "w-full rounded-2xl border p-4 text-left transition",
-                        picked
-                          ? "border-primary bg-primary-soft/45 ring-1 ring-primary/30"
-                          : "border-border bg-bg-soft/35 hover:border-primary/40",
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface text-xs font-extrabold text-primary shadow-xs">
-                              #{idx + 1}
-                            </span>
-                            <span className="font-display text-base font-bold text-fg">
-                              {match.company}
-                            </span>
-                            <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
-                              {match.badge}
-                            </span>
-                            {picked ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                                <CheckCircle2 className="h-3 w-3" />
-                                Selected
+              {/* Literal Nearby Companies List */}
+              <div className="space-y-2">
+                {loadingMatches && matches.length === 0 ? (
+                  <div className="flex items-center justify-center gap-2 rounded-xl border border-border py-10 text-sm text-fg-muted">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Finding nearby companies in {mapCenter.label}…
+                  </div>
+                ) : (
+                  matches.map((match, idx) => {
+                    const picked = activeHost?.id === match.id;
+                    return (
+                      <button
+                        key={match.id}
+                        type="button"
+                        onClick={() => setSelectedHostId(match.id)}
+                        className={cn(
+                          "w-full rounded-xl border p-3.5 text-left transition",
+                          picked
+                            ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900/15"
+                            : "border-border bg-surface hover:border-slate-400",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={cn(
+                                  "flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold",
+                                  picked
+                                    ? "bg-slate-900 text-white"
+                                    : "bg-slate-200 text-slate-800",
+                                )}
+                              >
+                                {idx + 1}
                               </span>
-                            ) : null}
+                              <span className="font-display text-sm font-bold text-fg sm:text-base">
+                                {match.company}
+                              </span>
+                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                                {match.liveNearby ? "Live Map Match" : match.badge}
+                              </span>
+                            </div>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
+                              <span className="inline-flex items-center gap-1">
+                                <Building2 className="h-3 w-3" />
+                                {match.hubCity}
+                              </span>
+                              <span>
+                                · {match.distanceValue} {match.distanceUnit} away
+                              </span>
+                              <span>· {match.workMode}</span>
+                            </p>
                           </div>
-                          <p className="mt-1 text-xs font-medium text-fg">
-                            {match.roleTitle} · {match.workMode}
-                          </p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
-                            <span className="inline-flex items-center gap-1">
-                              <Building2 className="h-3 w-3" />
-                              {match.hubCity}
-                            </span>
-                            <span>
-                              · ~{match.distanceValue} {match.distanceUnit} away
-                            </span>
-                            <span>· {match.matchScore}% match</span>
-                          </p>
-                        </div>
 
-                        <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-right">
-                          <p className="flex items-center justify-end gap-0.5 font-display text-lg font-extrabold text-emerald-800">
-                            <DollarSign className="h-4 w-4" />
-                            {match.hourlyUsd.toFixed(2)}
-                            <span className="text-xs font-semibold">/hr</span>
-                          </p>
-                          <p className="text-[11px] font-bold text-emerald-900">
-                            {formatUsd(match.fourWeekTotalUsd)} / 4 wks
-                          </p>
+                          <div className="shrink-0 text-right">
+                            <p className="font-display text-base font-bold text-fg">
+                              ${match.hourlyUsd.toFixed(2)}
+                              <span className="text-xs font-normal text-fg-muted">/hr</span>
+                            </p>
+                            <p className="text-[11px] font-semibold text-emerald-700">
+                              {formatUsd(match.fourWeekTotalUsd)} / 4 wks
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
@@ -620,8 +673,13 @@ function InternshipsPage() {
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <Button type="button" size="lg" onClick={() => goToStep(3)}>
-                  Continue to Upgrades
+                <Button
+                  type="button"
+                  size="lg"
+                  className="bg-slate-900 text-white hover:bg-slate-800"
+                  onClick={() => goToStep(3)}
+                >
+                  Continue to CV &amp; Upgrades
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -629,25 +687,23 @@ function InternshipsPage() {
           </Card>
         ) : null}
 
-        {/* STEP 3: Optional Upgrades (Resume Enhancer #1 Top Recommended!) */}
+        {/* STEP 3: Free Auto-Selected CV Enhancer ($0) + Optional Paid Upgrades */}
         {step === 3 ? (
-          <Card className="comic-panel bg-surface">
+          <Card className="border-border bg-surface shadow-xs">
             <CardContent className="space-y-5 p-5 sm:p-7">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="flex items-center gap-2 font-display text-xl font-bold text-fg">
-                    <Sparkles className="h-5 w-5 text-primary" />
-                    Customize Your Placement Package
+                  <h2 className="font-display text-lg font-bold text-fg sm:text-xl">
+                    3. Complimentary CV Enhancer &amp; Optional Upgrades
                   </h2>
                   <p className="mt-0.5 text-xs text-fg-muted sm:text-sm">
-                    Base placement is {formatUsd(INTERNSHIP_FLAT_USD)}. Add our
-                    top-recommended Resume Enhancer + certifications or speed
-                    upgrades below.
+                    Base placement is {formatUsd(INTERNSHIP_FLAT_USD)}. The CV &amp;
+                    Resume Enhancer is included free ($0) and auto-selected for you.
                   </p>
                 </div>
-                <div className="rounded-xl border border-primary/25 bg-primary-soft/50 px-3.5 py-2 text-right">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                    Live Total
+                <div className="rounded-xl border border-border bg-slate-50 px-3.5 py-2 text-right">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-fg-muted">
+                    Order Total
                   </p>
                   <p className="font-display text-xl font-extrabold text-fg">
                     {formatUsd(totalPriceUsd)}
@@ -655,7 +711,7 @@ function InternshipsPage() {
                 </div>
               </div>
 
-              {/* #1 Top Featured Recommended Option: Resume Enhancer + Verified Certifications */}
+              {/* #1 Top Slot: FREE ($0) Auto-Selected CV & Resume Enhancer */}
               {(() => {
                 const topAddon = INTERNSHIP_EXTRAS[0]!;
                 const checked = selectedAddonIds.includes(topAddon.id);
@@ -666,13 +722,13 @@ function InternshipsPage() {
                     className={cn(
                       "w-full rounded-2xl border-2 p-4 text-left transition",
                       checked
-                        ? "border-emerald-500 bg-emerald-50/70 shadow-sm"
-                        : "border-primary/35 bg-primary-soft/30 hover:border-primary",
+                        ? "border-slate-900 bg-slate-50"
+                        : "border-border bg-surface hover:border-slate-400",
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
                           <Award className="h-5 w-5" />
                         </span>
                         <div>
@@ -680,8 +736,8 @@ function InternshipsPage() {
                             <span className="font-display text-base font-bold text-fg">
                               {topAddon.label}
                             </span>
-                            <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                              ★ Top Recommended
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                              Included Free · $0
                             </span>
                           </div>
                           <p className="mt-1 text-xs leading-relaxed text-fg-muted sm:text-sm">
@@ -690,14 +746,14 @@ function InternshipsPage() {
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">
-                        <span className="font-display text-base font-extrabold text-emerald-700">
-                          +{formatUsd(topAddon.priceUsd)}
+                        <span className="font-display text-sm font-bold text-emerald-700">
+                          $0 Free
                         </span>
                         <span
                           className={cn(
                             "flex h-5 w-5 items-center justify-center rounded-md border",
                             checked
-                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              ? "border-slate-900 bg-slate-900 text-white"
                               : "border-border bg-surface",
                           )}
                         >
@@ -709,7 +765,7 @@ function InternshipsPage() {
                 );
               })()}
 
-              {/* Remaining Upgrades Grid */}
+              {/* Clean 2-Column Paid Upgrades Grid */}
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {INTERNSHIP_EXTRAS.slice(1).map((extra) => {
                   const checked = selectedAddonIds.includes(extra.id);
@@ -719,10 +775,10 @@ function InternshipsPage() {
                       type="button"
                       onClick={() => toggleAddon(extra.id)}
                       className={cn(
-                        "flex flex-col justify-between rounded-2xl border p-3.5 text-left transition",
+                        "flex flex-col justify-between rounded-xl border p-3.5 text-left transition",
                         checked
-                          ? "border-primary bg-primary-soft/45 ring-1 ring-primary/30"
-                          : "border-border bg-bg-soft/35 hover:border-primary/40",
+                          ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900/15"
+                          : "border-border bg-surface hover:border-slate-400",
                       )}
                     >
                       <div>
@@ -734,7 +790,7 @@ function InternshipsPage() {
                             className={cn(
                               "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border",
                               checked
-                                ? "border-primary bg-primary text-primary-fg"
+                                ? "border-slate-900 bg-slate-900 text-white"
                                 : "border-border bg-surface",
                             )}
                           >
@@ -745,12 +801,12 @@ function InternshipsPage() {
                           {extra.description}
                         </p>
                       </div>
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
-                        <span className="font-display text-sm font-extrabold text-primary">
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="font-display text-sm font-bold text-fg">
                           +{formatUsd(extra.priceUsd)}
                         </span>
                         {extra.badge ? (
-                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent">
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
                             {extra.badge}
                           </span>
                         ) : null}
@@ -760,14 +816,14 @@ function InternshipsPage() {
                 })}
               </div>
 
-              {/* Neat Total Pay Breakdown Bar */}
-              <div className="rounded-2xl border border-border bg-bg-soft/60 p-4">
+              {/* Clean Live Total Bar */}
+              <div className="rounded-xl border border-border bg-slate-50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
                   <span className="text-fg-muted">
-                    Base Placement ({formatUsd(INTERNSHIP_FLAT_USD)}) +{" "}
-                    {selectedAddons.length} Add-On
-                    {selectedAddons.length === 1 ? "" : "s"} (+
-                    {formatUsd(addonsTotalUsd)})
+                    Base ({formatUsd(INTERNSHIP_FLAT_USD)}) + CV Enhancer ($0)
+                    {paidAddonsCount > 0
+                      ? ` + ${paidAddonsCount} paid upgrade${paidAddonsCount === 1 ? "" : "s"} (+${formatUsd(addonsTotalUsd)})`
+                      : ""}
                   </span>
                   <span className="font-display text-xl font-extrabold text-fg">
                     Total: {formatUsd(totalPriceUsd)}
@@ -780,7 +836,12 @@ function InternshipsPage() {
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <Button type="button" size="lg" onClick={() => goToStep(4)}>
+                <Button
+                  type="button"
+                  size="lg"
+                  className="bg-slate-900 text-white hover:bg-slate-800"
+                  onClick={() => goToStep(4)}
+                >
                   Continue to Sign &amp; Pay ({formatUsd(totalPriceUsd)})
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -789,15 +850,15 @@ function InternshipsPage() {
           </Card>
         ) : null}
 
-        {/* STEP 4: Final Review, Digital Signature, ToS & Payment */}
+        {/* STEP 4: Final Summary, Digital Signature, Hidden-Until-Clicked ToS & Payment */}
         {step === 4 ? (
           <div className="space-y-5">
-            <Card className="comic-panel border-primary/25 bg-surface">
+            <Card className="border-border bg-surface shadow-xs">
               <CardContent className="space-y-3 p-5 text-xs sm:p-6 sm:text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 font-display text-lg font-bold text-fg">
-                    <ShieldCheck className="h-5 w-5 text-primary" />
-                    Order Review
+                    <ShieldCheck className="h-5 w-5 text-slate-900" />
+                    Order Summary
                   </h2>
                   <Button
                     type="button"
@@ -806,33 +867,32 @@ function InternshipsPage() {
                     onClick={() => goToStep(3)}
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    Edit Selections
+                    Edit Options
                   </Button>
                 </div>
 
-                <div className="grid gap-2 rounded-xl border border-border bg-bg-soft/45 p-3.5 sm:grid-cols-2">
+                <div className="grid gap-3 rounded-xl border border-border bg-slate-50 p-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                       Location
                     </p>
                     <p className="font-semibold text-fg">
-                      {resolvedLoc?.liveVerified
-                        ? `${resolvedLoc.city}, ${resolvedLoc.state} (${resolvedLoc.postalCode})`
-                        : `${region} (${postalCode.trim()})`}{" "}
-                      · {country.label}
+                      {mapCenter.label} · {country.label}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Target Role &amp; Company
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                      Selected Nearby Employer
                     </p>
-                    <p className="font-semibold text-primary">
-                      {activeHost?.company || "Top Local Match"} · {activeField.label}
+                    <p className="font-semibold text-fg">
+                      {activeHost
+                        ? `${activeHost.company} (${activeHost.distanceValue} ${activeHost.distanceUnit})`
+                        : activeField.label}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Est. Internship Earnings (8h/day)
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                      Est. Earnings (8 hrs/day)
                     </p>
                     <p className="font-semibold text-emerald-700">
                       ${activeHost ? activeHost.hourlyUsd.toFixed(2) : "57.00"}/hr ·{" "}
@@ -847,14 +907,14 @@ function InternshipsPage() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                      Itemized Order Total
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                      Total Due
                     </p>
                     <p className="font-display text-lg font-extrabold text-fg">
                       {formatUsd(totalPriceUsd)}{" "}
-                      <span className="text-xs font-medium text-fg-muted">
+                      <span className="text-xs font-normal text-fg-muted">
                         (Base {formatUsd(INTERNSHIP_FLAT_USD)} +{" "}
-                        {formatUsd(addonsTotalUsd)} add-ons)
+                        {formatUsd(addonsTotalUsd)} upgrades)
                       </span>
                     </p>
                   </div>
@@ -865,9 +925,9 @@ function InternshipsPage() {
                     {selectedAddons.map((a) => (
                       <span
                         key={a.id}
-                        className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-fg"
+                        className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg"
                       >
-                        + {a.label} ({formatUsd(a.priceUsd)})
+                        {a.label} ({a.priceUsd === 0 ? "Free · $0" : `+${formatUsd(a.priceUsd)}`})
                       </span>
                     ))}
                   </div>

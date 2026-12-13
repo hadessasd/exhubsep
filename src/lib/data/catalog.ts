@@ -1211,7 +1211,7 @@ export const INTERNSHIP_EXTRAS: {
   group: "matching" | "docs" | "speed" | "coaching";
   badge?: string;
 }[] = [
-  { id: "resume", label: "Resume Enhancer + Verified Certifications", description: "Executive resume rebuild, industry certifications added, and recruiter-ready LinkedIn optimization.", priceUsd: 180, group: "docs", badge: "Recommended" },
+  { id: "resume", label: "CV & Resume Enhancer + Verified Certifications", description: "Executive CV/resume rebuild, role-relevant certifications added, and recruiter-ready LinkedIn polish — included free.", priceUsd: 0, group: "docs", badge: "Included Free" },
   { id: "fortune500", label: "Fortune 500 / FAANG Priority Access", description: "Warm direct introductions to top global tech, finance, and consulting teams near you.", priceUsd: 350, group: "matching", badge: "Most popular" },
   { id: "eight-week-extension", label: "8-Week Extended Placement (2x Pay)", description: "Extend your placement from 4 weeks ($9,120+) to 8 weeks ($18,240+ at 8 hrs/day).", priceUsd: 300, group: "matching", badge: "2x Earnings" },
   { id: "priority-fast-track", label: "72-Hour Express Placement Sprint", description: "Move to the front of the queue — hiring-manager outreach begins within 72 hours.", priceUsd: 250, group: "speed", badge: "Fastest" },

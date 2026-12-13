@@ -402,7 +402,7 @@ function HomePage() {
                             Internships
                           </h3>
                           <p className="mt-1 text-sm leading-relaxed text-fg-muted">
-                            Starts at $750 · Guaranteed $57+/hr paid roles (4–8 wks), Resume Enhancer + certifications, live ZIP search &amp; tracking.
+                            Starts at $750 · Guaranteed $57+/hr paid roles (4–8 wks), free CV Enhancer + certs, live nearby map &amp; tracking.
                           </p>
                         </div>
                       </div>
