@@ -234,6 +234,7 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
               clientScreen: body.clientScreen || null,
               tosViewedAt: body.tosViewedAt || null,
               digitalSignature: body.digitalSignature || null,
+              serviceDetails: body.serviceSummary || null,
               addons: Array.isArray(body.addons) ? body.addons : null,
               paymentMethod: body.paymentMethod || "stripe",
             });

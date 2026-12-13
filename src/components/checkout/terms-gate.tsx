@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, FileText, PenTool, ShieldCheck, X } from "lucide-react";
-import { TERMS_PARAGRAPHS, TERMS_TITLE, TERMS_VERSION } from "@/lib/terms";
+import { getTermsForProduct } from "@/lib/terms";
 import type { Product } from "@/lib/data/catalog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,7 @@ export function TermsGate({
   product,
   totalPriceUsd,
   addons,
+  serviceSummary,
   paymentMethod,
   agreementId,
   onAccepted,
@@ -25,6 +26,7 @@ export function TermsGate({
   product: Product;
   totalPriceUsd?: number;
   addons?: TermsAddonItem[];
+  serviceSummary?: string;
   paymentMethod?: string;
   agreementId: string | null;
   onAccepted: (saleId: string) => void;
@@ -34,6 +36,7 @@ export function TermsGate({
     contactInfo: string;
   }) => void;
 }) {
+  const termsSpec = getTermsForProduct(product.id);
   const [checked, setChecked] = useState(false);
   const [tosOpen, setTosOpen] = useState(false);
   const [tosViewedAt, setTosViewedAt] = useState<string | null>(null);
@@ -105,6 +108,7 @@ export function TermsGate({
           clientScreen,
           tosViewedAt,
           digitalSignature: digitalSignature.trim(),
+          serviceSummary: serviceSummary?.trim() || undefined,
           addons: addons && addons.length ? addons : undefined,
           paymentMethod: paymentMethod || "stripe",
         }),
@@ -144,7 +148,7 @@ export function TermsGate({
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:border-primary/50 hover:bg-primary-soft/50"
         >
           <FileText className="h-3.5 w-3.5" />
-          Terms of Service
+          {termsSpec.kind === "service" ? "Service Terms" : "Terms of Service"}
         </button>
       </div>
 
@@ -243,9 +247,9 @@ export function TermsGate({
                 }}
                 className="font-semibold text-primary underline underline-offset-2 hover:text-primary-hover"
               >
-                Terms of Service
+                {termsSpec.kind === "service" ? "Service Terms of Service" : "Terms of Service"}
               </button>{" "}
-              (v{TERMS_VERSION}) and confirm my digital signature above.
+              (v{termsSpec.version}) and confirm my digital signature above.
             </span>
           </label>
 
@@ -282,9 +286,9 @@ export function TermsGate({
                   id="tos-modal-title"
                   className="mt-0.5 font-display text-lg font-bold text-fg"
                 >
-                  {TERMS_TITLE}
+                  {termsSpec.title}
                 </h4>
-                <p className="text-[11px] text-muted">Version {TERMS_VERSION}</p>
+                <p className="text-[11px] text-muted">Version {termsSpec.version}</p>
               </div>
               <button
                 type="button"
@@ -297,7 +301,7 @@ export function TermsGate({
             </div>
 
             <div className="space-y-3 overflow-y-auto px-5 py-4 text-xs leading-relaxed text-fg-muted sm:text-sm">
-              {TERMS_PARAGRAPHS.map((paragraph, idx) => (
+              {termsSpec.paragraphs.map((paragraph, idx) => (
                 <p key={idx}>
                   <span className="mr-1.5 font-bold text-fg">{idx + 1}.</span>
                   {paragraph}

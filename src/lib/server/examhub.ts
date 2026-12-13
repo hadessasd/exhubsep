@@ -1143,7 +1143,6 @@ export const checkIsAdmin = createServerFn({ method: "GET" })
     return {
       isAdmin: !!user && isAdminEmail(user.email),
       email: user?.email ?? null,
-      lockedAdminEmail: ADMIN_EMAIL,
     };
   });
 

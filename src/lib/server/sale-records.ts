@@ -6,7 +6,7 @@
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { getSql } from "@/lib/db";
-import { TERMS_VERSION, termsPlainText } from "@/lib/terms";
+import { getTermsForProduct, isServiceProductKey } from "@/lib/terms";
 
 export type SaleAddonItem = {
   id: string;
@@ -39,6 +39,7 @@ export type SaleRecord = {
   tosViewedAt: string | null;
   tosSha256: string | null;
   digitalSignature: string | null;
+  serviceDetails: string | null;
   addons: SaleAddonItem[];
   paymentMethod: string;
   deliveredUrl: string | null;
@@ -183,6 +184,7 @@ CREATE TABLE IF NOT EXISTS sale_records (
   tos_viewed_at TIMESTAMPTZ,
   tos_sha256 TEXT,
   digital_signature TEXT,
+  service_details TEXT,
   addons_json TEXT,
   payment_method TEXT DEFAULT 'stripe',
   delivered_url TEXT,
@@ -216,6 +218,7 @@ CREATE TABLE IF NOT EXISTS sale_records (
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS tos_viewed_at TIMESTAMPTZ`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS tos_sha256 TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS digital_signature TEXT`,
+      `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS service_details TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS addons_json TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'stripe'`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS delivered_url TEXT`,
@@ -283,6 +286,7 @@ function rowToSale(r: Record<string, unknown>): SaleRecord {
     tosViewedAt: iso(r.tos_viewed_at),
     tosSha256: (r.tos_sha256 as string) ?? (termsText ? sha256Hex(termsText) : null),
     digitalSignature: (r.digital_signature as string) ?? null,
+    serviceDetails: (r.service_details as string) ?? null,
     addons: parseAddons(r.addons_json),
     paymentMethod: String(r.payment_method ?? "stripe"),
     deliveredUrl: (r.delivered_url as string) ?? null,
@@ -331,6 +335,7 @@ export async function recordAcceptance(input: {
   clientScreen?: string | null;
   tosViewedAt?: string | null;
   digitalSignature?: string | null;
+  serviceDetails?: string | null;
   addons?: SaleAddonItem[] | null;
   paymentMethod?: string | null;
   simulated?: boolean;
@@ -343,7 +348,8 @@ export async function recordAcceptance(input: {
   const id = uid("sale");
   const number = invoiceNumber();
   const acceptedAt = new Date().toISOString();
-  const termsText = termsPlainText();
+  const termsSpec = getTermsForProduct(input.productKey);
+  const termsText = termsSpec.plainText;
   const tosSha256 = sha256Hex(termsText);
   const tosViewedAt = iso(input.tosViewedAt);
   const cleanAddons = Array.isArray(input.addons)
@@ -365,10 +371,10 @@ export async function recordAcceptance(input: {
       customer_email, customer_name, contact_info,
       geo_country, geo_region, geo_city,
       accept_language, client_timezone, client_platform, client_screen,
-      tos_viewed_at, tos_sha256, digital_signature, addons_json, payment_method,
+      tos_viewed_at, tos_sha256, digital_signature, service_details, addons_json, payment_method,
       status, simulated
     ) VALUES (
-      ${id}, ${number}, ${TERMS_VERSION}, ${termsText}, ${acceptedAt},
+      ${id}, ${number}, ${termsSpec.version}, ${termsText}, ${acceptedAt},
       ${input.ip ?? null}, ${(input.userAgent || "").slice(0, 400) || null},
       ${input.productKey.trim()}, ${input.productName.trim().slice(0, 160)},
       ${Math.max(0, Math.round(input.amountCents))}, ${input.currency || "usd"},
@@ -384,6 +390,7 @@ export async function recordAcceptance(input: {
       ${(input.clientScreen || "").trim().slice(0, 40) || null},
       ${tosViewedAt}, ${tosSha256},
       ${(input.digitalSignature || "").trim().slice(0, 140) || null},
+      ${(input.serviceDetails || "").trim().slice(0, 1200) || null},
       ${addonsJson},
       ${(input.paymentMethod || "stripe").trim().slice(0, 32)},
       'accepted', ${input.simulated === true}
@@ -528,9 +535,10 @@ export async function attachSalePayment(input: {
   if (input.productKey || (input.amountCents ?? 0) > 0) {
     const id = uid("sale");
     const number = invoiceNumber();
-    const termsText = termsPlainText();
-    const tosSha256 = sha256Hex(termsText);
     const pk = (input.productKey || "examhub").trim();
+    const termsSpec = getTermsForProduct(pk);
+    const termsText = termsSpec.plainText;
+    const tosSha256 = sha256Hex(termsText);
     const pname = (input.productName || pk).trim().slice(0, 160);
     const amountCents = Math.max(0, Math.round(input.amountCents ?? 0));
     const proof = computeDeliveryProofHash({
@@ -551,7 +559,7 @@ export async function attachSalePayment(input: {
         session_id, payment_intent, charge_id, stripe_invoice_id,
         subscription_id, customer_id, paid_at, proof_sha256
       ) VALUES (
-        ${id}, ${number}, ${TERMS_VERSION}, ${termsText}, ${paidAt},
+        ${id}, ${number}, ${termsSpec.version}, ${termsText}, ${paidAt},
         ${pk}, ${pname}, ${amountCents}, ${input.currency || "usd"},
         ${input.customerEmail ?? null}, ${input.customerName ?? null},
         ${input.geoCountry ?? null}, ${input.geoRegion ?? null}, ${input.geoCity ?? null},
@@ -672,6 +680,12 @@ function when(isoValue: string | null) {
 
 export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence"): string {
   const evidence = mode === "evidence";
+  const isService = isServiceProductKey(sale.productKey);
+  const serviceCategoryLabel = sale.productKey.toLowerCase().includes("internship")
+    ? "CONCIERGE INTERNSHIP PLACEMENT SERVICE"
+    : sale.productKey.toLowerCase().includes("research")
+      ? "ACADEMIC RESEARCH & PUBLICATION SERVICE"
+      : "DIGITAL SOFTWARE LICENSE";
   const addonsTotalCents = sale.addons.reduce(
     (sum, item) => sum + Math.round((item.priceUsd || 0) * 100),
     0,
@@ -685,7 +699,7 @@ export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence
     <table class="items">
       <thead>
         <tr>
-          <th>Item / SKU</th>
+          <th>${isService ? "Service Package &amp; Itemized Options" : "Item / SKU"}</th>
           <th class="num">Amount</th>
         </tr>
       </thead>
@@ -697,7 +711,7 @@ export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence
         ${sale.addons
           .map(
             (a) =>
-              `<tr><td>+ ${escapeHtml(a.label)}</td><td class="num">${escapeHtml(money(Math.round(a.priceUsd * 100), sale.currency))}</td></tr>`,
+              `<tr><td>+ ${escapeHtml(a.label)}</td><td class="num">${a.priceUsd === 0 ? "Included ($0.00)" : escapeHtml(money(Math.round(a.priceUsd * 100), sale.currency))}</td></tr>`,
           )
           .join("")}
         <tr class="total-row">
@@ -708,20 +722,25 @@ export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence
     </table>
   `;
 
+  const serviceScopeHtml = isService && sale.serviceDetails
+    ? `<h2>Authorized Service Scope &amp; Configuration</h2><div class="proof-box"><p>${escapeHtml(sale.serviceDetails)}</p></div>`
+    : "";
+
   const rows: Array<[string, string]> = [
     ["Receipt / Invoice #", sale.invoiceNumber],
+    ["Fulfillment Type", serviceCategoryLabel],
     ["Payment Status", isSalePaid(sale) ? `PAID · ${sale.status.toUpperCase()}` : sale.status.toUpperCase()],
     ["Payment Method", sale.paymentMethod.toUpperCase()],
     ["Customer Name", sale.customerName || "—"],
-    ["Digital Signature", sale.digitalSignature ? `${sale.digitalSignature} (signed ${when(sale.acceptedAt)})` : "—"],
+    ["Digital Signature", sale.digitalSignature ? `/s/ ${sale.digitalSignature} (signed ${when(sale.acceptedAt)})` : "—"],
     ["Customer Email", sale.customerEmail || "—"],
     ["Contact", sale.contactInfo || "—"],
     ["Paid At (UTC)", when(sale.paidAt)],
-    ["Delivered At (UTC)", when(sale.deliveredAt)],
-    ["Terms Accepted (UTC)", when(sale.acceptedAt)],
-    ["Terms Opened / Viewed", sale.tosViewedAt ? when(sale.tosViewedAt) : "Confirmed prior to acceptance"],
-    ["Terms Version", sale.termsVersion],
-    ["Terms SHA-256", sale.tosSha256 || "—"],
+    ["Delivered / Initiated (UTC)", when(sale.deliveredAt)],
+    ["Agreement Accepted (UTC)", when(sale.acceptedAt)],
+    ["Terms Opened / Viewed", sale.tosViewedAt ? when(sale.tosViewedAt) : "Confirmed prior to signature"],
+    ["Agreement Version", sale.termsVersion],
+    ["Agreement SHA-256", sale.tosSha256 || "—"],
   ];
 
   if (sale.issuedKeyId) {
@@ -772,18 +791,21 @@ export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence
     .join("");
 
   const delivery = `
-    <h2>Electronic Delivery &amp; Fulfillment Proof</h2>
+    <h2>${isService ? "Service Fulfillment &amp; Milestone Proof" : "Electronic Delivery &amp; Fulfillment Proof"}</h2>
     <div class="proof-box">
-      <p>${escapeHtml(sale.deliverySummary || (sale.deliveredAt ? "Digital product access delivered electronically." : "Fulfillment recorded upon verified payment."))}</p>
-      ${sale.deliveredUrl ? `<p class="small"><strong>Delivered Resource:</strong> ${escapeHtml(sale.deliveredUrl)}</p>` : ""}
-      ${sale.trackingToken ? `<p class="small"><strong>Live Tracking Link:</strong> https://examhub.shop/progress/${escapeHtml(sale.trackingToken)}</p>` : ""}
+      <p>${escapeHtml(sale.deliverySummary || (isService ? "Concierge service initiated upon verified payment. Live tracking milestones and electronic deliverables are issued via the tracking portal below." : sale.deliveredAt ? "Digital product access delivered electronically." : "Fulfillment recorded upon verified payment."))}</p>
+      ${sale.deliveredUrl ? `<p class="small"><strong>${isService ? "Service Portal / Deliverable:" : "Delivered Resource:"}</strong> ${escapeHtml(sale.deliveredUrl)}</p>` : ""}
+      ${sale.trackingToken ? `<p class="small"><strong>Live Order Tracking Link:</strong> https://examhub.shop/progress/${escapeHtml(sale.trackingToken)}</p>` : ""}
+      ${sale.digitalSignature ? `<p class="small"><strong>Signed By:</strong> <em>/s/ ${escapeHtml(sale.digitalSignature)}</em> at ${escapeHtml(when(sale.acceptedAt))}</p>` : ""}
       ${sale.proofSha256 ? `<p class="small"><strong>Cryptographic Verification Seal (SHA-256):</strong> <code>${escapeHtml(sale.proofSha256)}</code></p>` : ""}
     </div>
   `;
 
   const terms = evidence
-    ? `<h2>Accepted Terms of Service (Full Verbatim Snapshot)</h2><pre>${escapeHtml(sale.termsText)}</pre>`
-    : `<p class="note">This receipt confirms verified payment and acceptance of the Bluenest / ExamHub Terms of Service (version ${escapeHtml(sale.termsVersion)}, SHA-256 ${escapeHtml((sale.tosSha256 || "").slice(0, 16))}…) prior to purchase. Electronic delivery is complete upon access code, download, or live tracking portal issuance.</p>`;
+    ? `<h2>Accepted ${isService ? "Service Agreement" : "Terms of Sale"} (Full Verbatim Snapshot)</h2><pre>${escapeHtml(sale.termsText)}</pre>`
+    : isService
+      ? `<p class="note">This official service receipt confirms verified payment, digital signature execution, and acceptance of the ExamHub Concierge Service Agreement (version ${escapeHtml(sale.termsVersion)}, SHA-256 ${escapeHtml((sale.tosSha256 || "").slice(0, 16))}…). Milestone updates and deliverables are tracked electronically via your private tracking link.</p>`
+      : `<p class="note">This receipt confirms verified payment and acceptance of the Bluenest / ExamHub Terms of Sale (version ${escapeHtml(sale.termsVersion)}, SHA-256 ${escapeHtml((sale.tosSha256 || "").slice(0, 16))}…) prior to purchase.</p>`;
 
   return `<!doctype html>
 <html>
@@ -827,14 +849,15 @@ export function renderInvoiceHtml(sale: SaleRecord, mode: "customer" | "evidence
 <main>
   <div class="head">
     <div>
-      <p class="brand">BLUENEST · EXAMHUB</p>
-      <h1>${evidence ? "Verified Payment &amp; Delivery Evidence" : "Official Purchase Receipt"}</h1>
-      <p class="sub">${escapeHtml(sale.invoiceNumber)}${sale.simulated ? " · SIMULATED TEST RECORD" : ""}</p>
+      <p class="brand">EXAMHUB · BLUENEST</p>
+      <h1>${evidence ? "Verified Payment &amp; Delivery Evidence" : isService ? "Official Service Agreement &amp; Receipt" : "Official Purchase Receipt"}</h1>
+      <p class="sub">${escapeHtml(sale.invoiceNumber)} · ${escapeHtml(serviceCategoryLabel)}${sale.simulated ? " · SIMULATED TEST RECORD" : ""}</p>
     </div>
     <span class="pill">${isSalePaid(sale) ? "VERIFIED PAID" : escapeHtml(sale.status.toUpperCase())}</span>
   </div>
   ${lineItemsHtml}
-  <h2>Transaction &amp; Audit Details</h2>
+  ${serviceScopeHtml}
+  <h2>Transaction &amp; Verification Details</h2>
   <table>${body}</table>
   ${delivery}
   ${terms}

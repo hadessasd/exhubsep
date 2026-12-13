@@ -228,22 +228,42 @@ const ROLE_TITLE_BY_FIELD: Record<string, string> = {
   electrical: "Electrical Engineering Intern",
 };
 
+const JUNK_PLACE_RE =
+  /\b(starbucks|mcdonald|burger king|wendy|subway|dunkin|walgreens|cvs|rite aid|walmart|target|costco|kroger|safeway|shell|chevron|exxon|mobil|bp|texaco|7-eleven|circle k|ups store|fedex|usps|post office|postal|atm|parking|garage|apartments|residences|condo|church|mosque|synagogue|temple|salon|barber|nails|spa|pizza|grill|taco|sushi|cafe|coffee|bakery|deli|bistro|restaurant|bar|pub|liquor|grocery|supermarket|market|pharmacy|laundry|cleaners|motel|hotel|inn|suites|storage|u-haul|dental|dentist|orthodont|chiropract|veterinar|petco|petsmart|auto|tire|muffler|car wash|towing|realty|remax|coldwell|century 21|keller williams|state farm|allstate|geico|farmers insurance|h&r block|jackson hewitt|check cashing|pawn|vape|smoke shop|gym|fitness|planet fitness|ymca|daycare|preschool|elementary|high school|middle school)\b/i;
+
+function isRelevantEmployerName(name: string, fieldId: string): boolean {
+  const trimmed = name.trim();
+  if (trimmed.length < 3 || trimmed.length > 54) return false;
+  if (!/[A-Za-z]{2,}/.test(trimmed)) return false;
+  if (/^\d+\s+/.test(trimmed)) return false; // street address instead of company name
+  if (JUNK_PLACE_RE.test(trimmed)) return false;
+  // Exclude generic single-word labels
+  if (/^(office|building|tower|plaza|center|centre|suite|bank|branch|clinic|studio|agency|company|headquarters)$/i.test(trimmed)) {
+    return false;
+  }
+  // If healthcare/biotech, allow hospitals/medical/research; otherwise reject small clinics
+  if (fieldId !== "healthcare" && fieldId !== "biotech" && /\b(clinic|urgent care|optometry|therapy)\b/i.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
 const OSM_OFFICE_FILTER_BY_FIELD: Record<string, string[]> = {
-  "software-engineering": ["it", "company", "research", "telecommunication"],
-  "data-science": ["it", "research", "company", "financial"],
-  "ai-research": ["research", "it", "company"],
-  cybersecurity: ["it", "company", "telecommunication", "government"],
-  "product-management": ["it", "company", "consulting"],
-  finance: ["financial", "accountant", "insurance", "company"],
-  marketing: ["advertising_agency", "company", "consulting", "it"],
-  design: ["architect", "advertising_agency", "it", "company"],
-  biotech: ["research", "company", "association"],
-  law: ["lawyer", "notary", "company"],
-  consulting: ["consulting", "company", "financial", "accountant"],
-  healthcare: ["company", "research", "association"],
-  media: ["newspaper", "advertising_agency", "company", "telecommunication"],
-  mechanical: ["engineer", "company", "research", "architect"],
-  electrical: ["engineer", "telecommunication", "it", "company"],
+  "software-engineering": ["it", "software", "telecommunication", "research"],
+  "data-science": ["it", "software", "research", "financial"],
+  "ai-research": ["research", "it", "software"],
+  cybersecurity: ["it", "software", "telecommunication"],
+  "product-management": ["it", "software", "consulting", "company"],
+  finance: ["financial", "accountant", "consulting"],
+  marketing: ["advertising_agency", "consulting", "company"],
+  design: ["architect", "advertising_agency", "it"],
+  biotech: ["research", "educational_institution"],
+  law: ["lawyer", "notary"],
+  consulting: ["consulting", "financial", "accountant"],
+  healthcare: ["research", "foundation", "association"],
+  media: ["newspaper", "advertising_agency", "telecommunication"],
+  mechanical: ["engineer", "research", "architect"],
+  electrical: ["engineer", "telecommunication", "it"],
 };
 
 const NOMINATIM_QUERY_BY_FIELD: Record<string, string> = {
@@ -481,14 +501,12 @@ export async function searchLiveNearbyEmployers(input: {
   const liveResults: HostPlacementMatch[] = [];
   const seenNames = new Set<string>();
 
-  // 1. Primary: Live OpenStreetMap Overpass query for literal named workplaces near (lat, lng)
+  // 1. Primary: Live OpenStreetMap Overpass query for strictly filtered industry workplaces near (lat, lng)
   try {
     const extraFilter =
-      input.fieldId === "healthcare"
-        ? `node["amenity"~"hospital|clinic"]["name"](around:${radiusM},${center.lat},${center.lng});`
-        : input.fieldId === "finance"
-          ? `node["amenity"="bank"]["name"](around:${radiusM},${center.lat},${center.lng});`
-          : "";
+      input.fieldId === "healthcare" || input.fieldId === "biotech"
+        ? `way["amenity"="hospital"]["name"](around:${radiusM},${center.lat},${center.lng});`
+        : "";
     const query = `
       [out:json][timeout:6];
       (
@@ -496,7 +514,7 @@ export async function searchLiveNearbyEmployers(input: {
         way["office"~"^(${officeRegex})$"]["name"](around:${radiusM},${center.lat},${center.lng});
         ${extraFilter}
       );
-      out center 25;
+      out center 30;
     `;
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 5500);
@@ -523,7 +541,7 @@ export async function searchLiveNearbyEmployers(input: {
         const lat = el.lat ?? el.center?.lat;
         const lng = el.lon ?? el.center?.lon;
         if (!name || lat == null || lng == null) continue;
-        if (name.length < 3 || name.length > 56) continue;
+        if (!isRelevantEmployerName(name, input.fieldId)) continue;
         const norm = name.toLowerCase();
         if (seenNames.has(norm)) continue;
         seenNames.add(norm);
@@ -535,20 +553,22 @@ export async function searchLiveNearbyEmployers(input: {
           el.tags?.["addr:city"] ||
           input.resolvedLocation?.city ||
           input.region;
-        const addressLabel = street ? `${street}, ${cityPart}` : `${cityPart} Metro Area`;
+        const addressLabel = street ? `${street}, ${cityPart}` : `${cityPart} Area`;
         const officeType = el.tags?.office || el.tags?.amenity || "office";
         const badge =
-          officeType === "it"
+          officeType === "it" || officeType === "software"
             ? "Tech Office"
-            : officeType === "financial" || officeType === "bank"
-              ? "Finance"
+            : officeType === "financial" || officeType === "accountant"
+              ? "Finance Firm"
               : officeType === "lawyer"
                 ? "Law Firm"
                 : officeType === "research"
-                  ? "R&D Hub"
+                  ? "Research Hub"
                   : officeType === "consulting"
                     ? "Consulting"
-                    : "Verified Nearby";
+                    : officeType === "engineer" || officeType === "architect"
+                      ? "Engineering"
+                      : "Verified Office";
 
         liveResults.push(
           buildMatchFromPlace({
@@ -572,15 +592,15 @@ export async function searchLiveNearbyEmployers(input: {
     /* fall through to Nominatim / local fallback */
   }
 
-  // 2. Secondary: OpenStreetMap Nominatim bounded search around the exact ZIP/city if < 4 results
-  if (liveResults.length < 4) {
+  // 2. Secondary: OpenStreetMap Nominatim bounded search around the exact ZIP/city if < 3 results
+  if (liveResults.length < 3) {
     try {
-      const qTerm = NOMINATIM_QUERY_BY_FIELD[input.fieldId] || "company office";
-      const delta = 0.22; // ~15 mi bounding box around exact lat/lng
+      const qTerm = NOMINATIM_QUERY_BY_FIELD[input.fieldId] || "corporate office";
+      const delta = 0.16; // ~10 mi bounding box around exact lat/lng
       const viewbox = `${center.lng - delta},${center.lat + delta},${center.lng + delta},${center.lat - delta}`;
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 4500);
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=8&bounded=1&viewbox=${encodeURIComponent(viewbox)}&q=${encodeURIComponent(qTerm)}`;
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=10&bounded=1&viewbox=${encodeURIComponent(viewbox)}&q=${encodeURIComponent(qTerm)}`;
       const res = await fetch(url, { signal: controller.signal });
       window.clearTimeout(timer);
       if (res.ok) {
@@ -590,12 +610,18 @@ export async function searchLiveNearbyEmployers(input: {
           name?: string;
           lat?: string;
           lon?: string;
+          class?: string;
+          type?: string;
         }>;
         for (const it of items) {
+          if (it.class && !["office", "building", "amenity", "industrial"].includes(it.class)) {
+            continue;
+          }
           const rawName = (it.name || it.display_name?.split(",")[0] || "").trim();
           const lat = Number(it.lat);
           const lng = Number(it.lon);
           if (!rawName || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+          if (!isRelevantEmployerName(rawName, input.fieldId)) continue;
           const norm = rawName.toLowerCase();
           if (seenNames.has(norm)) continue;
           seenNames.add(norm);

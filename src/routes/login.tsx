@@ -11,6 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    next:
+      typeof s.next === "string" && s.next.startsWith("/") && !s.next.startsWith("//")
+        ? s.next
+        : undefined,
+  }),
   component: LoginPage,
   head: () => ({
     meta: [{ title: "Sign in | ExamHub" }],
@@ -19,6 +25,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
   const { user, isPending } = useCurrentUserState();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -30,8 +37,8 @@ function LoginPage() {
   useEffect(() => {
     if (isPending || !user || redirected.current) return;
     redirected.current = true;
-    void navigate({ to: "/", replace: true });
-  }, [user, isPending, navigate]);
+    void navigate({ to: (next || "/") as "/", replace: true });
+  }, [user, isPending, navigate, next]);
 
   function goHome() {
     redirected.current = true;
@@ -40,7 +47,7 @@ function LoginPage() {
     } catch {
       /* ignore */
     }
-    void navigate({ to: "/", replace: true });
+    void navigate({ to: (next || "/") as "/", replace: true });
   }
 
   async function onEmailSubmit(e: React.FormEvent) {
@@ -166,8 +173,9 @@ function LoginPage() {
             <div className="flex items-start gap-2 rounded-xl bg-bg-soft px-3 py-2.5 text-xs text-fg-muted">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <p>
-                Use a real email you check. Admin: minjunnios@gmail.com. Support
-                Discord: minjunio.
+                Use a real email address you check — your verified receipts,
+                downloads, and live order tracking links are linked directly to
+                your account.
               </p>
             </div>
 

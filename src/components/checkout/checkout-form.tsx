@@ -117,8 +117,12 @@ export function CheckoutForm({
   selectedAddons?: TermsAddonItem[];
   serviceSummary?: string;
 }) {
-  const { user } = useCurrentUserState();
+  const { user, isPending } = useCurrentUserState();
   const navigate = useNavigate();
+  const returnPath =
+    typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}`
+      : "/";
   const [tab, setTab] = useState<PayTab>("stripe");
   const [coin, setCoin] = useState<CryptoAssetId>("sol");
   const [prices, setPrices] = useState<Prices>({});
@@ -290,10 +294,34 @@ export function CheckoutForm({
         </p>
       </CardHeader>
       <CardContent className="min-w-0 space-y-5 px-4 sm:px-6">
+        {!isPending && !user ? (
+          <div className="rounded-2xl border border-slate-300 bg-slate-50 p-5 text-center sm:p-6">
+            <ShieldCheck className="mx-auto h-7 w-7 text-slate-900" />
+            <h3 className="mt-2 font-display text-lg font-bold text-fg">
+              Sign in to complete your purchase
+            </h3>
+            <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-fg-muted sm:text-sm">
+              Create a free account or sign in so your verified receipt, digital
+              signature, and {isServiceOrder ? "live order tracking portal" : "license & download"} stay
+              securely linked to your dashboard.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+              <Link
+                to="/login"
+                search={{ next: returnPath }}
+                className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                Sign in / Create Account →
+              </Link>
+            </div>
+          </div>
+        ) : (
+        <>
         <TermsGate
           product={product}
           totalPriceUsd={effectivePriceUsd}
           addons={selectedAddons}
+          serviceSummary={serviceSummary}
           paymentMethod={tab === "gift" ? "gift_card" : tab}
           agreementId={agreementId}
           onAccepted={setAgreementId}
@@ -580,9 +608,11 @@ export function CheckoutForm({
           <p className="flex items-start gap-2 text-xs text-muted">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {isServiceOrder
-              ? "Stripe payments are verified automatically. Your live tracking link and verified receipt appear immediately after checkout."
+              ? "Stripe payments are verified automatically. Your live tracking link and official service receipt appear immediately after checkout."
               : "Stripe payments are verified by webhook. Your auth code, HiddenMac download, and verified receipt unlock immediately after checkout."}
           </p>
+        )}
+        </>
         )}
       </CardContent>
     </Card>

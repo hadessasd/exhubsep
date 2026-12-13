@@ -382,6 +382,7 @@ function InternshipsPage() {
 
         {/* STEP 1: Country, State, Optional Live ZIP Popup & Work Type */}
         {step === 1 ? (
+          <div key="intern-step-1" className="animate-wizard-step">
           <Card className="border-border bg-surface shadow-xs">
             <CardContent className="space-y-6 p-5 sm:p-7">
               <div>
@@ -521,10 +522,12 @@ function InternshipsPage() {
               </div>
             </CardContent>
           </Card>
+          </div>
         ) : null}
 
         {/* STEP 2: Interactive Live Map + Literal Nearby Employers + Earnings */}
         {step === 2 ? (
+          <div key="intern-step-2" className="animate-wizard-step">
           <Card className="border-border bg-surface shadow-xs">
             <CardContent className="space-y-5 p-5 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -685,10 +688,12 @@ function InternshipsPage() {
               </div>
             </CardContent>
           </Card>
+          </div>
         ) : null}
 
         {/* STEP 3: Free Auto-Selected CV Enhancer ($0) + Optional Paid Upgrades */}
         {step === 3 ? (
+          <div key="intern-step-3" className="animate-wizard-step">
           <Card className="border-border bg-surface shadow-xs">
             <CardContent className="space-y-5 p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -848,11 +853,87 @@ function InternshipsPage() {
               </div>
             </CardContent>
           </Card>
+          </div>
         ) : null}
 
-        {/* STEP 4: Final Summary, Digital Signature, Hidden-Until-Clicked ToS & Payment */}
+        {/* STEP 4: Final Summary, ROI % Comparison, Digital Signature, Hidden-Until-Clicked ToS & Payment */}
         {step === 4 ? (
-          <div className="space-y-5">
+          <div key="intern-step-4" className="animate-wizard-step space-y-5">
+            {(() => {
+              const estHourly = activeHost ? activeHost.hourlyUsd : 57.0;
+              const estEarnings = activeHost
+                ? hasEightWeek
+                  ? activeHost.eightWeekTotalUsd
+                  : activeHost.fourWeekTotalUsd
+                : hasEightWeek
+                  ? 18240
+                  : 9120;
+              const estNetProfit = Math.max(0, estEarnings - totalPriceUsd);
+              const roiPct = Math.round(((estEarnings - totalPriceUsd) / Math.max(1, totalPriceUsd)) * 100);
+              const dailyPay = estHourly * 8;
+              const paybackDays = Math.max(1, Number((totalPriceUsd / Math.max(1, dailyPay)).toFixed(1)));
+              const est8WkEarnings = activeHost ? activeHost.eightWeekTotalUsd : 18240;
+              const roi8WkPct = Math.round(((est8WkEarnings - totalPriceUsd) / Math.max(1, totalPriceUsd)) * 100);
+
+              return (
+                <div className="rounded-2xl border border-slate-800 bg-slate-950 p-5 text-white shadow-sm sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                        Return on Investment Analysis ({hasEightWeek ? "8 Weeks · 320 hrs" : "4 Weeks · 160 hrs"} @ 8 hrs/day)
+                      </p>
+                      <h2 className="mt-1 font-display text-lg font-bold text-white sm:text-xl">
+                        You Pay {formatUsd(totalPriceUsd)} → Est. Earnings {formatUsd(estEarnings)}
+                      </h2>
+                    </div>
+                    <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-display text-base font-extrabold text-emerald-300">
+                      +{roiPct.toLocaleString()}% Est. ROI
+                    </span>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-xl bg-white/5 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                        You Pay Today
+                      </p>
+                      <p className="mt-0.5 font-display text-lg font-bold text-white">
+                        {formatUsd(totalPriceUsd)}
+                      </p>
+                      <p className="text-[11px] text-slate-400">One-time fee</p>
+                    </div>
+                    <div className="rounded-xl bg-white/5 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                        Est. Gross Pay
+                      </p>
+                      <p className="mt-0.5 font-display text-lg font-bold text-white">
+                        {formatUsd(estEarnings)}
+                      </p>
+                      <p className="text-[11px] text-slate-400">${estHourly.toFixed(2)}/hr × 8h/d</p>
+                    </div>
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200">
+                        Est. Net Gain
+                      </p>
+                      <p className="mt-0.5 font-display text-lg font-bold text-emerald-300">
+                        +{formatUsd(estNetProfit)}
+                      </p>
+                      <p className="text-[11px] text-emerald-200/80">After placement fee</p>
+                    </div>
+                    <div className="rounded-xl bg-white/5 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                        Payback Time
+                      </p>
+                      <p className="mt-0.5 font-display text-lg font-bold text-white">
+                        ~{paybackDays} days
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {hasEightWeek ? "Full 8-week return" : `8 wks: +${roi8WkPct.toLocaleString()}% ROI`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
             <Card className="border-border bg-surface shadow-xs">
               <CardContent className="space-y-3 p-5 text-xs sm:p-6 sm:text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">

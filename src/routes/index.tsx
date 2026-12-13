@@ -58,13 +58,13 @@ export const Route = createFileRoute("/")({
 });
 
 const SECTION_NAV = [
+  { id: "section-featured", label: "Featured" },
   { id: "section-hiddenmac", label: "HiddenMac" },
   { id: "section-sat", label: "SAT" },
   { id: "section-act", label: "ACT" },
   { id: "section-gre", label: "GRE" },
   { id: "section-gmat", label: "GMAT" },
   { id: "section-proctoring", label: "Proctor" },
-  { id: "section-research", label: "Services" },
 ] as const;
 
 function HomePage() {
@@ -122,6 +122,178 @@ function HomePage() {
             ))}
           </div>
         </nav>
+
+        {/* Featured Premium Services — Prominent Top Spotlight */}
+        <section
+          id="section-featured"
+          className="mx-auto mt-8 max-w-6xl scroll-mt-24 px-4 sm:px-6"
+        >
+          <Reveal>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-fg-muted">
+                  Featured Concierge Programs · ExamHub.shop
+                </p>
+                <h2 className="mt-0.5 font-display text-2xl font-bold text-fg sm:text-3xl">
+                  Guaranteed Career &amp; Academic Placements
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm text-fg-muted">
+                  Guided 4-step placement with complimentary profile upgrades,
+                  verified milestones, and private live order tracking.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              {/* Featured Card 1: Guaranteed Paid Internships */}
+              <Link to="/internships" className="group block h-full">
+                <Card className="h-full overflow-hidden border-slate-900/15 bg-surface shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-900/40 hover:shadow-md">
+                  <CardContent className="flex h-full flex-col justify-between gap-5 p-6">
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                          <Briefcase className="h-3.5 w-3.5" />
+                          Featured · Internships
+                        </span>
+                        <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                          +1,116% Est. 4-Wk ROI
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="font-display text-xl font-bold text-fg group-hover:text-slate-900 sm:text-2xl">
+                          Guaranteed Paid Internships — Starting at $57/hr
+                        </h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
+                          White-glove 4–8 week placements across the US, Canada,
+                          Australia &amp; UK. Work 8 hrs/day to earn an estimated{" "}
+                          <strong className="text-fg">$9,120 – $18,240+</strong>.
+                          Includes a live nearby employer map, direct insider
+                          introductions, and our{" "}
+                          <strong className="text-fg">
+                            CV &amp; Resume Enhancer + certifications free ($0)
+                          </strong>
+                          .
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-slate-50 p-3 text-center">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase text-muted">
+                            Starting Fee
+                          </p>
+                          <p className="font-display text-base font-extrabold text-fg">
+                            $750
+                          </p>
+                        </div>
+                        <div className="border-x border-border">
+                          <p className="text-[10px] font-semibold uppercase text-muted">
+                            4-Wk Pay (8h/d)
+                          </p>
+                          <p className="font-display text-base font-extrabold text-emerald-700">
+                            $9,120+
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase text-muted">
+                            8-Wk Pay (8h/d)
+                          </p>
+                          <p className="font-display text-base font-extrabold text-emerald-700">
+                            $18,240+
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-border pt-4">
+                      <span className="text-xs font-medium text-fg-muted">
+                        Live map · Free CV Enhancer · Order tracking
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition group-hover:bg-slate-800 sm:text-sm">
+                        Find Nearby Companies
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+
+              {/* Featured Card 2: Guaranteed Research Paper Publication */}
+              <Link to="/research" className="group block h-full">
+                <Card className="h-full overflow-hidden border-slate-900/15 bg-surface shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-900/40 hover:shadow-md">
+                  <CardContent className="flex h-full flex-col justify-between gap-5 p-6">
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                          <FileText className="h-3.5 w-3.5" />
+                          Featured · Research Papers
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800">
+                          Guaranteed Publication
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="font-display text-xl font-bold text-fg group-hover:text-slate-900 sm:text-2xl">
+                          Guaranteed Research Paper Publication
+                        </h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
+                          End-to-end original research authoring, empirical data
+                          analysis, and guaranteed placement on{" "}
+                          <strong className="text-fg">
+                            IEEE Xplore, Springer Nature, Elsevier, ACM &amp; PubMed
+                          </strong>
+                          . Includes complimentary{" "}
+                          <strong className="text-fg">
+                            Turnitin &amp; formatting verification ($0)
+                          </strong>{" "}
+                          plus live milestone tracking.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-slate-50 p-3 text-center">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase text-muted">
+                            Starting Fee
+                          </p>
+                          <p className="font-display text-base font-extrabold text-fg">
+                            $750
+                          </p>
+                        </div>
+                        <div className="border-x border-border">
+                          <p className="text-[10px] font-semibold uppercase text-muted">
+                            Indexing
+                          </p>
+                          <p className="font-display text-base font-extrabold text-fg">
+                            Q1 / Q2
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase text-muted">
+                            Verification
+                          </p>
+                          <p className="font-display text-base font-extrabold text-emerald-700">
+                            Free ($0)
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-border pt-4">
+                      <span className="text-xs font-medium text-fg-muted">
+                        4-step builder · Peer-review support · Tracking
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition group-hover:bg-slate-800 sm:text-sm">
+                        Configure Paper
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            </div>
+          </Reveal>
+        </section>
 
         {/* Value pillars */}
         <section className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">

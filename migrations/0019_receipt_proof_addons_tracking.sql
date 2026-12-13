@@ -14,6 +14,7 @@ ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS client_screen TEXT;
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS tos_viewed_at TIMESTAMPTZ;
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS tos_sha256 TEXT;
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS digital_signature TEXT;
+ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS service_details TEXT;
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS addons_json TEXT;
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'stripe';
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS delivered_url TEXT;

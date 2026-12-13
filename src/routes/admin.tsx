@@ -299,7 +299,7 @@ function AdminPage() {
           <Lock className="mx-auto h-10 w-10 text-muted" />
           <h1 className="mt-4 font-display text-2xl font-bold">Admin only</h1>
           <p className="mt-2 text-sm text-fg-muted">
-            Signed in as {user.primaryEmail}. Owner inbox is {ADMIN_EMAIL}.
+            Signed in as {user.primaryEmail}. This area is restricted to authorized administrators.
           </p>
           <Link to="/" className="mt-6 inline-block text-primary hover:underline">
             ← Home
@@ -348,7 +348,7 @@ function AdminPage() {
             Admin dashboard
           </h1>
           <p className="text-sm text-fg-muted">
-            Locked owner · {ADMIN_EMAIL} · Discord @{SUPPORT_DISCORD}
+            Administrator workspace · Support Discord @{SUPPORT_DISCORD}
           </p>
         </div>
 

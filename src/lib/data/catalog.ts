@@ -1135,18 +1135,18 @@ export const RESEARCH_OPTIONS: {
   priceUsd: number;
   badge?: string;
 }[] = [
-  { id: "q1-journal", label: "Q1 Journal Fast-Track Placement", description: "Top-quartile Scopus / Web of Science Q1 journal targeting + submission handling", priceUsd: 350, badge: "Most popular" },
-  { id: "q2-journal", label: "Q2 Indexed Journal Guarantee", description: "Second-quartile peer-reviewed journal placement & editorial formatting", priceUsd: 200 },
-  { id: "scopus", label: "Scopus + WoS Dual Indexing Pack", description: "Metadata, keyword density & citation mapping optimized for dual indexing", priceUsd: 180 },
-  { id: "data-analysis", label: "Full Empirical Data & Stats Suite", description: "Python/R experiments, statistical tables, ablation plots & reproducible code", priceUsd: 240, badge: "High impact" },
-  { id: "rush-7d", label: "7-Day Priority Express Delivery", description: "Dedicated senior researcher sprint — full draft delivered in 7 days", priceUsd: 290, badge: "Fastest" },
-  { id: "literature-review", label: "Extended Literature Review (50+ Sources)", description: "Deep peer-reviewed related-work matrix citing 2023–2026 papers", priceUsd: 140 },
-  { id: "methodology", label: "Custom Methodology & Architecture", description: "Full methods blueprint, experimental instruments & validation rubric", priceUsd: 150 },
-  { id: "plagiarism-report", label: "Turnitin + AI-Zero Verification Pack", description: "Official similarity certificate (<3%) + human-style editorial verification", priceUsd: 95 },
-  { id: "coauthor-credit", label: "First-Author Correspondence Kit", description: "Cover letter, reviewer rebuttal templates & ORCID/Google Scholar setup", priceUsd: 160 },
-  { id: "revision-rounds", label: "Unlimited Peer-Review Revisions", description: "Full handling of all journal reviewer comments until final acceptance", priceUsd: 220 },
-  { id: "presentation", label: "Conference Deck & Poster Kit", description: "20-slide defense deck + high-res A0 academic conference poster", priceUsd: 120 },
-  { id: "latex-camera-ready", label: "LaTeX Camera-Ready (IEEE / Springer)", description: "Publication-ready Overleaf source, BibTeX & vector TikZ figures", priceUsd: 110 },
+  { id: "plagiarism-report", label: "Turnitin + AI-Zero Verification & Formatting Pack", description: "Official similarity verification (<3%), citation check & journal-compliant layout — included free.", priceUsd: 0, badge: "Included Free" },
+  { id: "q1-journal", label: "Q1 Journal Fast-Track Placement", description: "Top-quartile Scopus / Web of Science Q1 journal targeting + submission handling.", priceUsd: 350, badge: "Most popular" },
+  { id: "q2-journal", label: "Q2 Indexed Journal Guarantee", description: "Second-quartile peer-reviewed journal placement & editorial formatting.", priceUsd: 200 },
+  { id: "scopus", label: "Scopus + WoS Dual Indexing Pack", description: "Metadata, keyword density & citation mapping optimized for dual indexing.", priceUsd: 180 },
+  { id: "data-analysis", label: "Full Empirical Data & Stats Suite", description: "Python/R experiments, statistical tables, ablation plots & reproducible code.", priceUsd: 240, badge: "High impact" },
+  { id: "rush-7d", label: "7-Day Priority Express Delivery", description: "Dedicated senior researcher sprint — full draft delivered in 7 days.", priceUsd: 290, badge: "Fastest" },
+  { id: "literature-review", label: "Extended Literature Review (50+ Sources)", description: "Deep peer-reviewed related-work matrix citing 2023–2026 papers.", priceUsd: 140 },
+  { id: "methodology", label: "Custom Methodology & Architecture", description: "Full methods blueprint, experimental instruments & validation rubric.", priceUsd: 150 },
+  { id: "coauthor-credit", label: "First-Author Correspondence Kit", description: "Cover letter, reviewer rebuttal templates & ORCID/Google Scholar setup.", priceUsd: 160 },
+  { id: "revision-rounds", label: "Unlimited Peer-Review Revisions", description: "Full handling of all journal reviewer comments until final acceptance.", priceUsd: 220 },
+  { id: "presentation", label: "Conference Deck & Poster Kit", description: "20-slide defense deck + high-res A0 academic conference poster.", priceUsd: 120 },
+  { id: "latex-camera-ready", label: "LaTeX Camera-Ready (IEEE / Springer)", description: "Publication-ready Overleaf source, BibTeX & vector TikZ figures.", priceUsd: 110 },
 ];
 
 export const RESEARCH_STRIPE_BUTTON = STRIPE_BUY_BUTTONS.research;
