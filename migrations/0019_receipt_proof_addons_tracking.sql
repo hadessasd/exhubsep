@@ -2,6 +2,44 @@
 -- Comprehensive receipt/evidence fields, paid-only receipt verification hash,
 -- dynamic add-on line items, and service order tracking tokens.
 
+CREATE TABLE IF NOT EXISTS sale_records (
+  id TEXT PRIMARY KEY,
+  invoice_number TEXT NOT NULL UNIQUE,
+  terms_version TEXT NOT NULL,
+  terms_text TEXT NOT NULL,
+  accepted_at TIMESTAMPTZ NOT NULL,
+  ip TEXT,
+  user_agent TEXT,
+  product_key TEXT NOT NULL,
+  product_name TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'usd',
+  customer_email TEXT,
+  status TEXT NOT NULL DEFAULT 'accepted',
+  simulated BOOLEAN NOT NULL DEFAULT false,
+  session_id TEXT,
+  payment_intent TEXT,
+  charge_id TEXT,
+  stripe_invoice_id TEXT,
+  subscription_id TEXT,
+  customer_id TEXT,
+  paid_at TIMESTAMPTZ,
+  delivered_at TIMESTAMPTZ,
+  delivery_summary TEXT,
+  email_verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sale_email_otps (
+  id TEXT PRIMARY KEY,
+  sale_id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS customer_name TEXT;
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS contact_info TEXT;
 ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS geo_country TEXT;

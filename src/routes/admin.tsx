@@ -27,7 +27,7 @@ import {
   updateRatingStatus,
   deleteRating,
 } from "@/lib/server/examhub";
-import { PRODUCTS, ADMIN_EMAIL, SUPPORT_DISCORD } from "@/lib/data/catalog";
+import { PRODUCTS, SUPPORT_DISCORD } from "@/lib/data/catalog";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { formatUsd } from "@/lib/utils";
@@ -265,11 +265,28 @@ function AdminPage() {
     }
   }, []);
 
+  const [adminVerified, setAdminVerified] = useState<boolean | null>(null);
+
   useEffect(() => {
-    if (!user) return;
-    void checkIsAdmin().then((ok) => {
-      if (ok) void refresh();
-    });
+    if (!user) {
+      setAdminVerified(false);
+      return;
+    }
+    let cancelled = false;
+    setAdminVerified(null);
+    void checkIsAdmin()
+      .then((res) => {
+        if (cancelled) return;
+        const ok = Boolean(res?.isAdmin);
+        setAdminVerified(ok);
+        if (ok) void refresh();
+      })
+      .catch(() => {
+        if (!cancelled) setAdminVerified(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user, refresh]);
 
   useEffect(() => {
@@ -280,7 +297,7 @@ function AdminPage() {
     void listChatMessages({ data: { threadId: activeChat } }).then(setChatMsgs);
   }, [activeChat]);
 
-  if (isPending) {
+  if (isPending || (user && adminVerified === null)) {
     return (
       <Shell isAdmin={false}>
         <div className="p-10 text-center text-fg-muted">Loading…</div>
@@ -292,7 +309,7 @@ function AdminPage() {
     return <RedirectToSignIn />;
   }
 
-  if (user.primaryEmail?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+  if (!adminVerified) {
     return (
       <Shell isAdmin={false}>
         <div className="mx-auto max-w-md px-4 py-16 text-center">

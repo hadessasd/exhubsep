@@ -1,5 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getDeliveryAssetById, openDiskDelivery } from "@/lib/server/delivery";
+import {
+  HIDDENMAC_DRIVE_URL,
+  ensureDefaultMacApp,
+  getDeliveryAssetById,
+  openDiskDelivery,
+} from "@/lib/server/delivery";
 import { verifyDeliveryGrant } from "@/lib/server/delivery-grant";
 import { requireAdminFromRequest } from "@/lib/server/whitelist";
 
@@ -24,7 +29,20 @@ export const Route = createFileRoute("/api/delivery/file/$id")({
           if (!allowed) {
             return new Response("Forbidden", { status: 403 });
           }
-          const asset = await getDeliveryAssetById(params.id);
+          if (params.id === "universal-hiddenmac") {
+            return new Response(null, {
+              status: 302,
+              headers: {
+                location: HIDDENMAC_DRIVE_URL,
+                "cache-control": "private, no-store",
+              },
+            });
+          }
+          let asset = await getDeliveryAssetById(params.id);
+          if (!asset) {
+            await ensureDefaultMacApp();
+            asset = await getDeliveryAssetById(params.id);
+          }
           const raw = (asset?.externalUrl || asset?.fileUrl || "").trim();
           if (asset?.fileData) {
             const buf = Buffer.from(asset.fileData, "base64");
@@ -52,7 +70,7 @@ export const Route = createFileRoute("/api/delivery/file/$id")({
             });
             return new Response(disk.stream, { status: 200, headers });
           }
-          if (/^https:\/\//i.test(raw)) {
+          if (/^https?:\/\//i.test(raw)) {
             return new Response(null, {
               status: 302,
               headers: {
@@ -61,7 +79,14 @@ export const Route = createFileRoute("/api/delivery/file/$id")({
               },
             });
           }
-          return new Response("File not found", { status: 404 });
+          // Valid grant fallback: always deliver the universal Google Drive build
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: HIDDENMAC_DRIVE_URL,
+              "cache-control": "private, no-store",
+            },
+          });
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Error";
           return new Response(msg, { status: 400 });

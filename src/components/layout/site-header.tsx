@@ -11,7 +11,6 @@ import {
   FileText,
   Briefcase,
   Send,
-  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -44,10 +43,14 @@ const PRIMARY: CatItem[] = [
   { kind: "cat", cat: "proctoring", label: "Proctor", icon: Shield },
 ];
 
-/** Secondary links — desktop “More” + full mobile list */
+/** Featured concierge programs — visible at top of desktop nav + mobile menu */
+const FEATURED_PROGRAMS: Array<PathItem & { badge: string }> = [
+  { kind: "path", to: "/internships", label: "Internships", icon: Briefcase, badge: "$57+/hr" },
+  { kind: "path", to: "/research", label: "Research", icon: FileText, badge: "Guaranteed" },
+];
+
+/** Secondary links */
 const MORE: PathItem[] = [
-  { kind: "path", to: "/research", label: "Research", icon: FileText },
-  { kind: "path", to: "/internships", label: "Internships", icon: Briefcase },
   { kind: "path", to: "/blog", label: "Blog", icon: FileText },
 ];
 
@@ -56,7 +59,6 @@ const ADMIN_CACHE = "examhub.is-admin";
 export function SiteHeader({ isAdmin: _unused = false }: { isAdmin?: boolean }) {
   const { user, isPending } = useCurrentUserState();
   const [open, setOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -107,21 +109,6 @@ export function SiteHeader({ isAdmin: _unused = false }: { isAdmin?: boolean }) 
     };
   }, [open]);
 
-  // Close “More” on outside click / escape
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMoreOpen(false);
-    };
-    const onClick = () => setMoreOpen(false);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("click", onClick);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("click", onClick);
-    };
-  }, [moreOpen]);
-
   function closeMobile() {
     setOpen(false);
   }
@@ -150,53 +137,30 @@ export function SiteHeader({ isAdmin: _unused = false }: { isAdmin?: boolean }) 
               key={item.cat}
               to="/category/$cat"
               params={{ cat: item.cat }}
-              className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-fg-muted transition-colors hover:bg-primary-soft hover:text-primary lg:px-3"
+              className="rounded-lg px-2 py-1.5 text-sm font-medium text-fg-muted transition-colors hover:bg-primary-soft hover:text-primary lg:px-2.5"
             >
               {item.label}
             </Link>
           ))}
-
-          <div className="relative" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className={cn(
-                "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors lg:px-3",
-                moreOpen
-                  ? "bg-primary-soft text-primary"
-                  : "text-fg-muted hover:bg-primary-soft hover:text-primary",
-              )}
-              aria-expanded={moreOpen}
-              aria-haspopup="menu"
-              onClick={() => setMoreOpen((v) => !v)}
+          <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+          {FEATURED_PROGRAMS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-semibold text-fg transition-colors hover:bg-primary-soft hover:text-primary lg:px-2.5"
             >
-              More
-              <ChevronDown
-                className={cn(
-                  "h-3.5 w-3.5 transition-transform",
-                  moreOpen && "rotate-180",
-                )}
-              />
-            </button>
-            {moreOpen ? (
-              <div
-                role="menu"
-                className="absolute left-1/2 top-full z-50 mt-2 w-52 -translate-x-1/2 rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
-              >
-                {MORE.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    role="menuitem"
-                    onClick={() => setMoreOpen(false)}
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-fg hover:bg-primary-soft hover:text-primary"
-                  >
-                    <item.icon className="h-4 w-4 text-primary" />
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-          </div>
+              {item.label}
+            </Link>
+          ))}
+          {MORE.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="hidden rounded-lg px-2 py-1.5 text-sm font-medium text-fg-muted transition-colors hover:bg-primary-soft hover:text-primary xl:inline-flex"
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
         {/* Right actions */}
@@ -265,7 +229,27 @@ export function SiteHeader({ isAdmin: _unused = false }: { isAdmin?: boolean }) 
           <div className="absolute inset-x-0 top-0 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-border bg-surface shadow-2xl">
             <nav className="mx-auto flex max-w-6xl flex-col gap-1 p-3 pb-6">
               <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
-                Pathways
+                Featured Programs
+              </p>
+              {FEATURED_PROGRAMS.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={closeMobile}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border/70 bg-bg-soft/60 px-3 py-2.5 text-sm font-semibold text-fg hover:bg-primary-soft"
+                >
+                  <span className="flex items-center gap-3">
+                    <item.icon className="h-4 w-4 text-primary" />
+                    {item.label}
+                  </span>
+                  <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {item.badge}
+                  </span>
+                </Link>
+              ))}
+
+              <p className="mt-2 px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                Exam Pathways
               </p>
               {PRIMARY.map((item) => (
                 <Link
@@ -281,7 +265,7 @@ export function SiteHeader({ isAdmin: _unused = false }: { isAdmin?: boolean }) 
               ))}
 
               <p className="mt-2 px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
-                More
+                Resources
               </p>
               {MORE.map((item) => (
                 <Link

@@ -99,10 +99,13 @@ CREATE TABLE IF NOT EXISTS product_payment_links (
         ${"week"}
       )
       ON CONFLICT (product_key) DO UPDATE SET
-        payment_link_url = ${PROCTOR_WEEKLY_LINK},
-        billing_mode = 'recurring',
-        billing_interval = 'week',
-        label = EXCLUDED.label,
+        payment_link_url = CASE
+          WHEN trim(COALESCE(product_payment_links.payment_link_url, '')) = '' THEN EXCLUDED.payment_link_url
+          ELSE product_payment_links.payment_link_url
+        END,
+        billing_mode = COALESCE(NULLIF(trim(product_payment_links.billing_mode), ''), 'recurring'),
+        billing_interval = COALESCE(NULLIF(trim(product_payment_links.billing_interval), ''), 'week'),
+        label = COALESCE(NULLIF(trim(product_payment_links.label), ''), EXCLUDED.label),
         updated_at = now()
     `;
   })().catch((e) => {
@@ -375,6 +378,9 @@ export async function getProductBilling(productKey: string): Promise<{
     WHERE product_key = ${key}
     LIMIT 1
   `) as Array<{ billing_mode: string | null; billing_interval: string | null }>;
+  if (!rows[0] && (key === PROCTOR_WEEKLY_ID || key === "proctor")) {
+    return { billingMode: "recurring", billingInterval: "week" };
+  }
   return {
     billingMode: normalizeBillingMode(rows[0]?.billing_mode),
     billingInterval: normalizeBillingInterval(rows[0]?.billing_interval),

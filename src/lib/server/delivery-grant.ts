@@ -8,10 +8,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const DEFAULT_TTL_SEC = 12 * 60 * 60;
 
 function signingSecret(): string {
+  const previewSecret = (
+    globalThis as typeof globalThis & { __grokAuthPreviewSecret__?: string }
+  ).__grokAuthPreviewSecret__;
   const candidates = [
     process.env.DELIVERY_SIGNING_SECRET,
     process.env.BETTER_AUTH_SECRET,
     process.env.SERIAL_ENCRYPTION_KEY,
+    previewSecret,
   ];
   for (const raw of candidates) {
     const secret = raw?.trim() || "";
@@ -74,20 +78,29 @@ export function buyerDeliveryPath(assetId: string, ttlSec?: number): string {
   return `/api/delivery/file/${encodeURIComponent(assetId)}?grant=${encodeURIComponent(grant)}`;
 }
 
-/** Never hand a raw Drive/http link to the page. Buyers get a short-lived grant instead. */
+/**
+ * Hand verified paid buyers their download URL:
+ * - Server-hosted blobs & disk zips → signed `/api/delivery/file/:id?grant=...`
+ * - External HTTPS links (Google Drive, Dropbox, CDN) → returned directly so buyers
+ *   always get the live Google Drive link without expiring redirect grants.
+ */
 export function buyerFileUrl(asset: {
   id: string;
   hasFileBlob?: boolean;
   fileUrl?: string | null;
   externalUrl?: string | null;
 }): string | null {
-  const raw = (asset.fileUrl || asset.externalUrl || "").trim();
-  if (
-    asset.hasFileBlob ||
-    raw.startsWith("disk:") ||
-    /^https?:\/\//i.test(raw)
-  ) {
-    return buyerDeliveryPath(asset.id);
+  const raw = (asset.externalUrl || asset.fileUrl || "").trim();
+  if (asset.hasFileBlob || raw.startsWith("disk:")) {
+    try {
+      return buyerDeliveryPath(asset.id);
+    } catch {
+      if (/^https?:\/\//i.test(raw)) return raw;
+      return null;
+    }
+  }
+  if (/^https?:\/\//i.test(raw)) {
+    return raw;
   }
   return raw || null;
 }

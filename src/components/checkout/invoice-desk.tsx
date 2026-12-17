@@ -23,7 +23,13 @@ type Sale = {
   emailVerifiedAt: string | null;
 };
 
-export function InvoiceDesk({ sessionId }: { sessionId: string }) {
+export function InvoiceDesk({
+  sessionId,
+  refreshKey = 0,
+}: {
+  sessionId: string;
+  refreshKey?: number;
+}) {
   const [sale, setSale] = useState<Sale | null>(null);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -48,7 +54,7 @@ export function InvoiceDesk({ sessionId }: { sessionId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, refreshKey]);
 
   if (!sale) return null;
 

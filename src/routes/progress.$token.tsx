@@ -238,7 +238,11 @@ function ProgressPage() {
         )}
 
         <p className="mt-8 text-center text-xs text-muted">
-          <Link to="/orders" className="text-primary hover:underline">
+          <Link
+            to="/orders"
+            search={{ placed: undefined, tab: undefined }}
+            className="text-primary hover:underline"
+          >
             My Orders
           </Link>
           {" · "}

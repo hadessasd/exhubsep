@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Check, ArrowLeft } from "lucide-react";
+import { Check, ArrowLeft, ShieldCheck } from "lucide-react";
 import { Shell } from "@/components/layout/shell";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,12 @@ import {
 
 export const Route = createFileRoute("/products/$slug")({
   loader: ({ params }) => {
+    if (params.slug === "internship") {
+      throw redirect({ to: "/internships" });
+    }
+    if (params.slug === "research") {
+      throw redirect({ to: "/research" });
+    }
     if (params.slug === "sat-standard" || params.slug === "act-standard") {
       throw redirect({
         to: "/products/$slug",
@@ -115,7 +121,7 @@ function ProductPage() {
 
   return (
     <Shell isAdmin={isAdmin}>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mx-auto max-w-6xl overflow-x-hidden px-4 py-8 sm:px-6 sm:py-12">
         <Link
           to="/"
           hash="catalog"
@@ -157,6 +163,19 @@ function ProductPage() {
               <p className="mt-4 text-base leading-relaxed text-fg-muted">
                 {product.longDescription}
               </p>
+
+              <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/90 p-3.5 text-xs text-slate-700">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-slate-900" />
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    Instant HiddenMac Delivery + Active Auth Key
+                  </p>
+                  <p className="mt-0.5 leading-relaxed">
+                    Completing Stripe checkout unlocks your 48-hex activation key,
+                    HiddenMac.zip download, setup steps, and printable verified receipt immediately.
+                  </p>
+                </div>
+              </div>
 
               <h2 className="mt-8 font-display text-lg font-semibold text-fg">
                 What’s included

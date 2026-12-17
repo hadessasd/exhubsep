@@ -65,22 +65,30 @@ export function encodeStripeClientRef(
   return cleanProduct.slice(0, 200);
 }
 
-/** Append client_reference_id so webhook / activate can map the purchase. */
+/** Append client_reference_id (and optional prefilled_email) so webhook / activate can map the purchase. */
 export function withStripeClientReference(
   paymentLinkUrl: string,
   productKey: string,
   saleId?: string | null,
+  prefilledEmail?: string | null,
 ): string {
   const base = paymentLinkUrl.trim();
   if (!base) return "";
   const ref = encodeStripeClientRef(productKey, saleId);
-  if (!ref) return base;
+  const email = prefilledEmail?.trim().toLowerCase() || "";
+  if (!ref && !email) return base;
   try {
     const u = new URL(base);
-    u.searchParams.set("client_reference_id", ref);
+    if (ref) u.searchParams.set("client_reference_id", ref);
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      u.searchParams.set("prefilled_email", email);
+    }
     return u.toString();
   } catch {
+    const params: string[] = [];
+    if (ref) params.push(`client_reference_id=${encodeURIComponent(ref)}`);
+    if (email) params.push(`prefilled_email=${encodeURIComponent(email)}`);
     const sep = base.includes("?") ? "&" : "?";
-    return `${base}${sep}client_reference_id=${encodeURIComponent(ref)}`;
+    return `${base}${sep}${params.join("&")}`;
   }
 }

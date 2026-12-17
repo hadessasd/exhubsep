@@ -165,9 +165,22 @@ export const Route = createFileRoute("/api/admin/payment-links")({
             const sessionId = `cs_sim_${sale.id.slice(5, 17)}`;
             const paymentIntent = `pi_sim_${sale.id.slice(5, 17)}`;
 
+            const isSimRecurring = pk.includes("proctor");
+            const simSubId = isSimRecurring
+              ? `sub_sim_${sale.id.slice(5, 17)}`
+              : null;
+            const simPeriodEnd = isSimRecurring
+              ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+              : null;
+
             await upsertPaidSession({
               sessionId,
               paymentIntent,
+              subscriptionId: simSubId,
+              subscriptionStatus: simSubId ? "active" : null,
+              cancelAtPeriodEnd: false,
+              currentPeriodEnd: simPeriodEnd,
+              billingInterval: simSubId ? "week" : null,
               amountCents: cents,
               currency: "usd",
               productKey: pk,
@@ -180,6 +193,7 @@ export const Route = createFileRoute("/api/admin/payment-links")({
               saleId: sale.id,
               sessionId,
               paymentIntent,
+              subscriptionId: simSubId,
               customerEmail,
               amountCents: cents,
             });
@@ -196,10 +210,9 @@ export const Route = createFileRoute("/api/admin/payment-links")({
                   stripeSessionId: sessionId,
                   keyName: `[SIM] ${pname} · auth code`,
                   note: `Simulated payment from Payments tab (${sale.invoiceNumber})`,
-                  billingMode: pk.includes("proctor") ? "recurring" : "one_time",
-                  expiresAt: pk.includes("proctor")
-                    ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-                    : null,
+                  billingMode: isSimRecurring ? "recurring" : "one_time",
+                  expiresAt: simPeriodEnd,
+                  stripeSubscriptionId: simSubId,
                 });
                 authCode = issued.authCode;
                 issuedKeyId = issued.row.id;

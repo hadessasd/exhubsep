@@ -40,12 +40,19 @@ Preferred checkout uses **Payment Links** (`buy.stripe.com`), not ad-hoc Checkou
 
 ### Stripe Dashboard
 
-1. Payment Link / Buy Button **success URL:**  
-   `https://www.examhub.shop/activate?session_id={CHECKOUT_SESSION_ID}`
+1. Checkout uses dynamic Stripe Checkout Sessions when `STRIPE_SECRET_KEY` is configured — **success URL** is automatically set to:  
+   `https://www.examhub.shop/activate?session_id={CHECKOUT_SESSION_ID}`  
+   (If using static Payment Links as fallback, set the same redirect URL on each Payment Link in Stripe Dashboard.)
 2. Webhook endpoint:  
    `https://www.examhub.shop/api/stripe/webhook`  
-   Event: `checkout.session.completed`
-3. Client reference IDs: `sat-standard` / `sat-pro` / `sat-premium` / `act-*` / `gmat-*` / `gre-*` / `research` / `internship`
+   Subscribe to ALL of these events:
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `invoice.paid`
+   - `invoice.payment_failed`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+3. Client reference IDs: `sat-pro` / `sat-premium` / `act-pro` / `act-premium` / `gmat-*` / `gre-*` / `proctor-universal-proctor-bypass` / `research` / `internship` (suffixed with `__sale_<id>`).
 
 ## Post-payment
 

@@ -158,6 +158,9 @@ export function MachinesPanel() {
       ipv6?: string | null;
       approxLocation?: string | null;
       clientFingerprint?: string | null;
+      billingMode?: string | null;
+      stripeSubscriptionId?: string | null;
+      stripeSessionId?: string | null;
     }>
   >([]);
 
@@ -650,6 +653,14 @@ export function MachinesPanel() {
                         {eff}
                       </Badge>{" "}
                       <span className="text-muted">{k.source || "—"}</span>
+                      {k.billingMode === "recurring" ? (
+                        <Badge
+                          variant="outline"
+                          className="ml-1 border-blue-300 bg-blue-50 text-[10px] text-blue-800"
+                        >
+                          recurring
+                        </Badge>
+                      ) : null}
                       {k.authKey ? (
                         <code className="ml-1 break-all font-mono text-[10px] text-fg-muted">
                           {k.authKey.slice(0, 12)}…
@@ -676,6 +687,9 @@ export function MachinesPanel() {
                         {k.approxLocation ? ` · ${k.approxLocation}` : null}
                         {k.clientFingerprint
                           ? ` · Mac ${k.clientFingerprint.slice(0, 12)}…`
+                          : null}
+                        {k.stripeSubscriptionId
+                          ? ` · Sub ${k.stripeSubscriptionId}`
                           : null}
                       </div>
                     </div>

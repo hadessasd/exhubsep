@@ -316,64 +316,111 @@ const MAC_DRIVE_SCOPES: Array<{
   { scopeKey: "proctor-universal-windows", label: "Proctor · HiddenMac", category: "proctor", tier: null, os: "windows" },
 ];
 
+let defaultMacAppReady: Promise<void> | null = null;
+
+export function buildUniversalHiddenMacFallback(opts?: {
+  category?: string | null;
+  tier?: string | null;
+  os?: string | null;
+}): DeliveryAsset {
+  return {
+    id: "universal-hiddenmac",
+    scopeKey: MAC_APP_SCOPE,
+    label: "HiddenMac · Universal App",
+    category: opts?.category || "proctor",
+    tier: opts?.tier || null,
+    os: opts?.os || "macos",
+    fileUrl: HIDDENMAC_DRIVE_URL,
+    externalUrl: HIDDENMAC_DRIVE_URL,
+    message: "Download HiddenMac below, unzip it, and enter your auth key.",
+    steps: MAC_APP_STEPS,
+    instructions: MAC_APP_INSTRUCTIONS,
+    fileName: MAC_APP_FILE,
+    fileMime: null,
+    hasFileBlob: false,
+  };
+}
+
 export async function ensureDefaultMacApp(): Promise<void> {
-  await ensureStripeTables();
-  await ensureDeliveryExtraColumns();
-  const link = HIDDENMAC_DRIVE_URL;
-  const sql = await getSql();
-  await sql`
-    UPDATE delivery_assets SET
-      file_url = ${link},
-      external_url = ${link},
-      file_data = NULL,
-      file_name = 'HiddenMac.zip',
-      file_mime = NULL,
-      message = 'Download HiddenMac below, unzip it, and enter your auth key.',
-      instructions = ${MAC_APP_INSTRUCTIONS},
-      steps = ${MAC_APP_STEPS},
-      updated_at = now()
-    WHERE file_url IS DISTINCT FROM ${link}
-       OR external_url IS DISTINCT FROM ${link}
-       OR instructions IS DISTINCT FROM ${MAC_APP_INSTRUCTIONS}
-       OR steps IS DISTINCT FROM ${MAC_APP_STEPS}
-  `;
-  for (const item of MAC_DRIVE_SCOPES) {
-    const existing = (await sql`
-      SELECT id FROM delivery_assets WHERE scope_key = ${item.scopeKey} LIMIT 1
-    `) as Array<{ id: string }>;
-    if (existing[0]) continue;
-    await upsertDeliveryAsset({
-      scopeKey: item.scopeKey,
-      label: item.label,
-      category: item.category,
-      tier: item.tier,
-      os: item.os,
-      fileUrl: link,
-      externalUrl: link,
-      message: "Download HiddenMac below, unzip it, and enter your auth key.",
-      instructions: MAC_APP_INSTRUCTIONS,
-      steps: MAC_APP_STEPS,
-      fileName: "HiddenMac.zip",
-      clearFileBlob: true,
-    });
-  }
+  if (defaultMacAppReady) return defaultMacAppReady;
+  defaultMacAppReady = (async () => {
+    await ensureStripeTables();
+    await ensureDeliveryExtraColumns();
+    const link = HIDDENMAC_DRIVE_URL;
+    const sql = await getSql();
+
+    // Only repair rows that have no valid download URL and no uploaded file blob;
+    // preserve custom admin-configured links and uploads.
+    await sql`
+      UPDATE delivery_assets SET
+        file_url = ${link},
+        external_url = ${link},
+        file_name = COALESCE(NULLIF(trim(file_name), ''), 'HiddenMac.zip'),
+        message = COALESCE(NULLIF(trim(message), ''), 'Download HiddenMac below, unzip it, and enter your auth key.'),
+        instructions = COALESCE(NULLIF(trim(instructions), ''), ${MAC_APP_INSTRUCTIONS}),
+        steps = COALESCE(NULLIF(trim(steps), ''), ${MAC_APP_STEPS}),
+        updated_at = now()
+      WHERE (file_data IS NULL OR length(file_data) = 0)
+        AND (file_url IS NULL OR trim(file_url) = '')
+        AND (external_url IS NULL OR trim(external_url) = '')
+    `;
+
+    // Fill missing setup instructions/steps on rows pointing to the default Drive URL
+    await sql`
+      UPDATE delivery_assets SET
+        file_name = COALESCE(NULLIF(trim(file_name), ''), 'HiddenMac.zip'),
+        message = COALESCE(NULLIF(trim(message), ''), 'Download HiddenMac below, unzip it, and enter your auth key.'),
+        instructions = COALESCE(NULLIF(trim(instructions), ''), ${MAC_APP_INSTRUCTIONS}),
+        steps = COALESCE(NULLIF(trim(steps), ''), ${MAC_APP_STEPS}),
+        updated_at = now()
+      WHERE (file_url = ${link} OR external_url = ${link})
+        AND (
+          instructions IS NULL OR trim(instructions) = ''
+          OR steps IS NULL OR trim(steps) = ''
+          OR message IS NULL OR trim(message) = ''
+        )
+    `;
+
+    for (const item of MAC_DRIVE_SCOPES) {
+      const id = uid("del");
+      await sql`
+        INSERT INTO delivery_assets (
+          id, scope_key, label, category, tier, os, file_url, external_url,
+          message, steps, instructions, file_name, file_mime, file_data
+        ) VALUES (
+          ${id}, ${item.scopeKey}, ${item.label},
+          ${item.category}, ${item.tier}, ${item.os},
+          ${link}, ${link},
+          ${"Download HiddenMac below, unzip it, and enter your auth key."},
+          ${MAC_APP_STEPS}, ${MAC_APP_INSTRUCTIONS},
+          ${"HiddenMac.zip"}, ${null}, ${null}
+        )
+        ON CONFLICT (scope_key) DO NOTHING
+      `;
+    }
+  })().catch((err) => {
+    defaultMacAppReady = null;
+    throw err;
+  });
+  return defaultMacAppReady;
 }
 
 export async function replaceMacAppZip(bytes: Buffer): Promise<void> {
   if (!bytes.length) throw new Error("Empty file");
   if (bytes.length > 180 * 1024 * 1024) throw new Error("Zip is larger than 180MB");
+  await ensureDefaultMacApp();
   const dir = path.dirname(macAppDiskPath());
   await mkdir(dir, { recursive: true });
   await writeFile(macAppDiskPath(), bytes);
   const sql = await getSql();
-  const link = HIDDENMAC_DRIVE_URL;
+  const diskRef = `disk:${MAC_APP_FILE}`;
   for (const item of MAC_DRIVE_SCOPES) {
     await sql`
       UPDATE delivery_assets SET
-        file_url = ${link},
-        external_url = ${link},
-        file_name = 'HiddenMac',
-        file_mime = NULL,
+        file_url = ${diskRef},
+        external_url = NULL,
+        file_name = ${MAC_APP_FILE},
+        file_mime = 'application/zip',
         file_data = NULL,
         updated_at = now()
       WHERE scope_key = ${item.scopeKey}
@@ -566,24 +613,7 @@ export async function resolveDeliveryAssets(opts: {
   }
   const all = await listDeliveryAssets();
   if (!all.length) {
-    return [
-      {
-        id: "universal-hiddenmac",
-        scopeKey: MAC_APP_SCOPE,
-        label: "HiddenMac · Universal App",
-        category: exam || "proctor",
-        tier: tier || null,
-        os: os || "macos",
-        fileUrl: HIDDENMAC_DRIVE_URL,
-        externalUrl: HIDDENMAC_DRIVE_URL,
-        message: "Download HiddenMac below, unzip it, and enter your auth key.",
-        steps: MAC_APP_STEPS,
-        instructions: MAC_APP_INSTRUCTIONS,
-        fileName: MAC_APP_FILE,
-        fileMime: null,
-        hasFileBlob: false,
-      },
-    ];
+    return [buildUniversalHiddenMacFallback({ category: exam || "proctor", tier, os })];
   }
   const isProctor =
     opts.kind === "proctor" ||
@@ -608,8 +638,10 @@ export async function resolveDeliveryAssets(opts: {
       .filter((x) => x.score > 0 && hasDownload(x.a))
       .sort((a, b) => b.score - a.score);
     if (scored.length) return [scored[0]!.a];
-    const fallback = all.find((a) => a.scopeKey === MAC_APP_SCOPE && hasDownload(a)) || all.find(hasDownload);
-    return fallback ? [fallback] : [];
+    const fallback =
+      all.find((a) => a.scopeKey === MAC_APP_SCOPE && hasDownload(a)) ||
+      all.find(hasDownload);
+    return [fallback || buildUniversalHiddenMacFallback({ category: "proctor", tier, os })];
   }
 
   const scored = all
@@ -633,7 +665,7 @@ export async function resolveDeliveryAssets(opts: {
     all.find((a) => a.scopeKey === MAC_APP_SCOPE && hasDownload(a)) ||
     all.find((a) => a.scopeKey === "proctor-universal" && hasDownload(a)) ||
     all.find(hasDownload);
-  return universalFallback ? [universalFallback] : [];
+  return [universalFallback || buildUniversalHiddenMacFallback({ category: exam || "proctor", tier, os })];
 }
 
 /** Resolve delivery for both macOS and Windows (activate UI can offer both). */

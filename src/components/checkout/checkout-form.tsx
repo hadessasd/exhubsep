@@ -136,6 +136,7 @@ export function CheckoutForm({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [agreementId, setAgreementId] = useState<string | null>(null);
+  const [buyerEmail, setBuyerEmail] = useState<string>("");
 
   const effectivePriceUsd =
     typeof totalPriceUsd === "number" && totalPriceUsd > 0
@@ -325,43 +326,46 @@ export function CheckoutForm({
           paymentMethod={tab === "gift" ? "gift_card" : tab}
           agreementId={agreementId}
           onAccepted={setAgreementId}
+          onBuyerInfoChange={(info) => {
+            if (info.customerEmail) setBuyerEmail(info.customerEmail);
+          }}
         />
 
         <div className="flex gap-1 rounded-xl border border-border bg-bg-soft p-1">
           <button
             type="button"
             onClick={() => setTab("stripe")}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2.5 text-xs font-semibold transition sm:gap-2 sm:px-3 sm:text-sm ${
               tab === "stripe"
                 ? "bg-primary text-primary-fg shadow"
                 : "text-fg-muted hover:bg-surface"
             }`}
           >
-            <CreditCard className="h-4 w-4" />
+            <CreditCard className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
             Stripe
           </button>
           <button
             type="button"
             onClick={() => setTab("crypto")}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2.5 text-xs font-semibold transition sm:gap-2 sm:px-3 sm:text-sm ${
               tab === "crypto"
                 ? "bg-primary text-primary-fg shadow"
                 : "text-fg-muted hover:bg-surface"
             }`}
           >
-            <Wallet className="h-4 w-4" />
+            <Wallet className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
             Crypto
           </button>
           <button
             type="button"
             onClick={() => setTab("gift")}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2.5 text-xs font-semibold transition sm:gap-2 sm:px-3 sm:text-sm ${
               tab === "gift"
                 ? "bg-primary text-primary-fg shadow"
                 : "text-fg-muted hover:bg-surface"
             }`}
           >
-            <Gift className="h-4 w-4" />
+            <Gift className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
             Gift card
           </button>
         </div>
@@ -370,6 +374,7 @@ export function CheckoutForm({
           <StripePaymentCheckout
             product={product}
             agreementId={agreementId}
+            customerEmail={buyerEmail || user?.primaryEmail || undefined}
             totalPriceUsd={effectivePriceUsd}
             addonIds={selectedAddons?.map((a) => a.id)}
             serviceSummary={serviceSummary}
@@ -434,7 +439,7 @@ export function CheckoutForm({
                     Scan in wallet
                   </p>
                 </div>
-                <div className="min-w-0 flex-1 space-y-2">
+                <div className="w-full min-w-0 flex-1 space-y-2">
                   <Label className="text-xs">
                     {asset.label} address ({asset.network})
                   </Label>
@@ -579,7 +584,7 @@ export function CheckoutForm({
 
             {!user ? (
               <p className="rounded-xl border border-border bg-bg-soft px-3 py-2 text-sm text-fg-muted">
-                <Link to="/login" className="font-semibold text-primary hover:underline">
+                <Link to="/login" search={{ next: returnPath }} className="font-semibold text-primary hover:underline">
                   Sign in
                 </Link>{" "}
                 to submit — we attach the order and tracking portal to your account.

@@ -208,8 +208,7 @@ export const CRYPTO_RAILS = [
 /** Max open (non-cancelled / non-closed) product orders per user */
 export const MAX_ORDERS_PER_USER = 5;
 
-/** Locked — see @/lib/admin-lock. Never accept overrides. */
-export { LOCKED_ADMIN_EMAIL as ADMIN_EMAIL } from "@/lib/admin-lock";
+/** Admin identity is enforced strictly server-side (never bundled to client). */
 export const SUPPORT_DISCORD = "minjunio";
 export const SUPPORT_TELEGRAM_URL = "https://t.me/SATBypass";
 export const SUPPORT_TELEGRAM = "SATBypass";
@@ -995,6 +994,11 @@ export function whitelistCategoryFromProductKey(
     return customTier[1];
   }
 
+  // Bundles spanning exams → general (authorizes any software).
+  // Must run BEFORE the lockdown/proctor check so `bundle-pro-sat-act-lockdown`
+  // authorizes SAT + ACT + LockDown instead of being narrowed to `proctor`.
+  if (k.includes("bundle")) return GENERAL_WHITELIST_KEY;
+
   // Proctor / lockdown software family
   if (
     k === "proctor" ||
@@ -1009,9 +1013,6 @@ export function whitelistCategoryFromProductKey(
   ) {
     return "proctor";
   }
-
-  // Bundles spanning exams → general (authorizes any software)
-  if (k.includes("bundle")) return GENERAL_WHITELIST_KEY;
 
   // Research / internship / other non-software → not used for machine whitelist
   if (

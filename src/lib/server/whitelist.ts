@@ -57,6 +57,8 @@ export type MachineRow = {
   productKey: string | null;
   source: string | null;
   stripeSessionId: string | null;
+  stripeSubscriptionId: string | null;
+  billingMode: string | null;
   rawSerialNote: string | null;
   /** Client-provided approximate location (city / coords / free text). */
   approxLocation: string | null;
@@ -157,6 +159,11 @@ UPDATE machine_whitelist SET product_key = 'gre'
 UPDATE machine_whitelist SET product_key = 'gmat'
  WHERE product_key = 'gmat' OR product_key LIKE 'gmat-%' OR product_key LIKE 'gmat_%'`);
       await sql.query(`
+UPDATE machine_whitelist SET product_key = 'general'
+ WHERE product_key LIKE 'bundle%'
+    OR product_key = 'research' OR product_key LIKE 'research%'
+    OR product_key = 'internship' OR product_key LIKE 'intern%'`);
+      await sql.query(`
 UPDATE machine_whitelist SET product_key = 'proctor'
  WHERE product_key = 'proctor' OR product_key = 'proctoring'
     OR product_key LIKE 'proctor%'
@@ -165,11 +172,6 @@ UPDATE machine_whitelist SET product_key = 'proctor'
     OR product_key LIKE '%lockdown%'
     OR product_key LIKE '%honorlock%'
     OR product_key LIKE '%proctorio%'`);
-      await sql.query(`
-UPDATE machine_whitelist SET product_key = 'general'
- WHERE product_key LIKE 'bundle%'
-    OR product_key = 'research' OR product_key LIKE 'research%'
-    OR product_key = 'internship' OR product_key LIKE 'intern%'`);
       // Dedupe after remap (keep newest row per hash+category)
       await sql.query(`
 DELETE FROM machine_whitelist a
@@ -201,6 +203,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS machine_whitelist_hash_product_uidx
     await sql.query(
       `CREATE INDEX IF NOT EXISTS machine_whitelist_token_idx ON machine_whitelist (session_token)`,
     );
+    try {
+      await sql.query(`
+DELETE FROM machine_whitelist a
+USING machine_whitelist b
+WHERE a.stripe_session_id IS NOT NULL
+  AND a.source = 'stripe'
+  AND b.source = 'stripe'
+  AND a.stripe_session_id = b.stripe_session_id
+  AND a.id <> b.id
+  AND (
+    (b.status = 'active' AND a.status <> 'active')
+    OR (
+      (b.status = a.status OR (b.status <> 'active' AND a.status <> 'active'))
+      AND (a.created_at > b.created_at OR (a.created_at = b.created_at AND a.id > b.id))
+    )
+  )`);
+      await sql.query(`
+CREATE UNIQUE INDEX IF NOT EXISTS machine_whitelist_stripe_session_uidx
+  ON machine_whitelist (stripe_session_id)
+  WHERE stripe_session_id IS NOT NULL AND source = 'stripe'`);
+    } catch {
+      /* ignore if columns not yet present */
+    }
     for (const col of [
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS product_key TEXT`,
       `ALTER TABLE machine_whitelist ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'manual'`,
@@ -256,6 +281,8 @@ function rowToMachine(r: Record<string, unknown>): MachineRow {
     productKey: normalizeWhitelistProductKey((r.product_key as string) ?? null),
     source: (r.source as string) ?? null,
     stripeSessionId: (r.stripe_session_id as string) ?? null,
+    stripeSubscriptionId: (r.stripe_subscription_id as string) ?? null,
+    billingMode: (r.billing_mode as string) ?? null,
     rawSerialNote: (r.raw_serial_note as string) ?? null,
     approxLocation: (r.approx_location as string) ?? null,
     clientFingerprint: (r.client_fingerprint as string) ?? null,
@@ -1134,23 +1161,38 @@ export async function issuePurchaseAuthKey(input: {
     throw new Error(`Not a software category: ${category}`);
   }
 
-  // Idempotent: reuse existing active token for this Stripe session
+  // Idempotent: reuse existing non-blocked token for this Stripe session
   const existing = (await sql`
     SELECT * FROM machine_whitelist
     WHERE stripe_session_id = ${sessionId}
       AND session_token IS NOT NULL
       AND status <> 'blocked'
-    ORDER BY created_at DESC
+    ORDER BY created_at ASC
     LIMIT 1
   `) as Array<Record<string, unknown>>;
   if (existing[0]) {
     const m = rowToMachine(existing[0]);
-    if (input.expiresAt || input.stripeSubscriptionId || input.billingMode) {
+    const nextBillingMode =
+      input.billingMode === "recurring"
+        ? "recurring"
+        : input.billingMode === "one_time"
+          ? "one_time"
+          : null;
+    const nextSubId = input.stripeSubscriptionId?.trim() || null;
+    const nextExpires = input.expiresAt?.trim() ? input.expiresAt.trim() : null;
+    if (nextExpires || nextSubId || nextBillingMode || (category !== "general" && m.productKey === "general")) {
       await sql`
         UPDATE machine_whitelist SET
-          expires_at = COALESCE(expires_at, ${input.expiresAt ?? null}),
-          stripe_subscription_id = COALESCE(${input.stripeSubscriptionId ?? null}, stripe_subscription_id),
-          billing_mode = COALESCE(${input.billingMode ?? null}, billing_mode),
+          expires_at = CASE
+            WHEN ${nextExpires}::timestamptz IS NOT NULL THEN ${nextExpires}::timestamptz
+            ELSE expires_at
+          END,
+          stripe_subscription_id = COALESCE(${nextSubId}, stripe_subscription_id),
+          billing_mode = COALESCE(${nextBillingMode}, billing_mode),
+          product_key = CASE
+            WHEN product_key = 'general' AND ${category} <> 'general' THEN ${category}
+            ELSE product_key
+          END,
           updated_at = now()
         WHERE id = ${m.id} AND status <> 'blocked'
       `;
@@ -1177,17 +1219,34 @@ export async function issuePurchaseAuthKey(input: {
   const billingMode = input.billingMode === "recurring" ? "recurring" : input.billingMode === "one_time" ? "one_time" : null;
   const subscriptionId = input.stripeSubscriptionId?.trim() || null;
 
-  await sql`
-    INSERT INTO machine_whitelist (
-      id, key_name, machine_id_hash, serial_number, hostname, note, status,
-      expires_at, session_token, product_key, source, stripe_session_id, os,
-      stripe_subscription_id, billing_mode
-    ) VALUES (
-      ${id}, ${keyName}, ${null}, ${null}, ${null}, ${note}, 'active',
-      ${expiresAt}, ${token}, ${category}, 'stripe', ${sessionId}, ${os},
-      ${subscriptionId}, ${billingMode}
-    )
-  `;
+  try {
+    await sql`
+      INSERT INTO machine_whitelist (
+        id, key_name, machine_id_hash, serial_number, hostname, note, status,
+        expires_at, session_token, product_key, source, stripe_session_id, os,
+        stripe_subscription_id, billing_mode
+      ) VALUES (
+        ${id}, ${keyName}, ${null}, ${null}, ${null}, ${note}, 'active',
+        ${expiresAt}, ${token}, ${category}, 'stripe', ${sessionId}, ${os},
+        ${subscriptionId}, ${billingMode}
+      )
+    `;
+  } catch (err) {
+    // Concurrent webhook + /activate race: return the already-inserted row cleanly
+    const raced = (await sql`
+      SELECT * FROM machine_whitelist
+      WHERE stripe_session_id = ${sessionId}
+        AND session_token IS NOT NULL
+        AND status <> 'blocked'
+      ORDER BY created_at ASC
+      LIMIT 1
+    `) as Array<Record<string, unknown>>;
+    if (raced[0]) {
+      const m = rowToMachine(raced[0]);
+      return { row: m, authCode: m.sessionToken!, created: false };
+    }
+    throw err;
+  }
 
   const row = await getMachineById(id);
   if (!row?.sessionToken) throw new Error("Failed to issue auth code");
@@ -1263,6 +1322,9 @@ export type AuthKeyListRow = ManualAuthKeyRow & {
   os?: string | null;
   ipv4?: string | null;
   ipv6?: string | null;
+  billingMode?: string | null;
+  stripeSubscriptionId?: string | null;
+  stripeSessionId?: string | null;
   effectiveStatus: "active" | "revoked" | "expired" | "pending" | string;
 };
 
@@ -1338,6 +1400,9 @@ export async function listAuthKeys(
       os: m.os,
       ipv4: m.ipv4,
       ipv6: m.ipv6,
+      billingMode: m.billingMode,
+      stripeSubscriptionId: m.stripeSubscriptionId,
+      stripeSessionId: m.stripeSessionId,
     };
   });
 }
@@ -1730,9 +1795,9 @@ function authKeyFromBody(body: Record<string, unknown>): string {
 
 async function respondToAuthKey(
   authKey: string,
-  extra: AuthKeyAuthorizeInput,
+  extra: Omit<AuthKeyAuthorizeInput, "authKey"> & { authKey?: string },
 ): Promise<Response> {
-  const result = await authorizeByAuthKey({ authKey, ...extra });
+  const result = await authorizeByAuthKey({ ...extra, authKey });
   return json({
     ...result,
     verified: true,

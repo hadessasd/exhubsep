@@ -7,6 +7,8 @@ import {
 import {
   INTERNSHIP_EXTRAS,
   INTERNSHIP_FLAT_USD,
+  PROCTOR_WEEKLY_ID,
+  PROCTOR_WEEKLY_PRICE,
   RESEARCH_BASE_USD,
   RESEARCH_OPTIONS,
   getProductBySlug,
@@ -25,6 +27,23 @@ import {
 } from "@/lib/server/sale-records";
 import { publicSiteOrigin } from "@/lib/server/stripe-payments";
 import { clientIp, json, jsonError } from "@/lib/server/whitelist";
+import { auth } from "@/lib/auth/server";
+
+async function resolveRequestUser(
+  request: Request,
+): Promise<{ id: string; email: string | null; name: string | null } | null> {
+  try {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) return null;
+    return {
+      id: session.user.id,
+      email: session.user.email ?? null,
+      name: session.user.name ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function headerVal(request: Request, keys: string[]): string | null {
   for (const k of keys) {
@@ -143,20 +162,25 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
             });
           }
           const product = getProductBySlug(params.slug);
+          const dynamicCheckoutReady = Boolean(
+            process.env.STRIPE_SECRET_KEY?.trim(),
+          );
           if (product) {
             const [resolved, billing] = await Promise.all([
               resolvePaymentLinkForProduct(product.id),
               getProductBilling(product.id),
             ]);
+            const isWeeklyProctor = product.id === PROCTOR_WEEKLY_ID;
             return json({
               productKey: product.id,
               url: resolved.url,
               checkoutUrl: resolved.checkoutUrl,
               source: resolved.source,
-              configured: Boolean(resolved.url),
+              configured: Boolean(resolved.url) || dynamicCheckoutReady,
+              dynamicCheckoutReady,
               stripeBuyButtonId: product.stripeBuyButtonId ?? null,
-              billingMode: billing.billingMode,
-              billingInterval: billing.billingInterval,
+              billingMode: isWeeklyProctor ? "recurring" : billing.billingMode,
+              billingInterval: isWeeklyProctor ? "week" : billing.billingInterval,
             });
           }
           const custom = await getCatalogPackage(params.slug);
@@ -169,7 +193,8 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
             url: custom.paymentLinkUrl,
             checkoutUrl,
             source: custom.paymentLinkUrl ? "admin" : "empty",
-            configured: Boolean(custom.paymentLinkUrl),
+            configured: Boolean(custom.paymentLinkUrl) || dynamicCheckoutReady,
+            dynamicCheckoutReady,
             stripeBuyButtonId: null,
             billingMode: custom.billingMode,
             billingInterval: custom.billingInterval,
@@ -206,15 +231,17 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
             if (body.accepted !== true) {
               return jsonError("You must accept the Terms of Service to continue", 400);
             }
+            const sessionUser = await resolveRequestUser(request);
             const sale = await recordAcceptance({
               productKey: body.productKey || "",
               productName: body.productName || "",
               amountCents: body.amountCents || 0,
               ip: await clientIp(request),
               userAgent: request.headers.get("user-agent"),
-              customerName: body.customerName || null,
-              customerEmail: body.customerEmail || null,
+              customerName: body.customerName || sessionUser?.name || null,
+              customerEmail: body.customerEmail || sessionUser?.email || null,
               contactInfo: body.contactInfo || null,
+              userId: sessionUser?.id || null,
               geoCountry: headerVal(request, [
                 "cf-ipcountry",
                 "x-vercel-ip-country",
@@ -248,7 +275,10 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
           if (params.slug === "create-checkout") {
             const secret = process.env.STRIPE_SECRET_KEY?.trim();
             if (!secret) {
-              return json({ fallback: true, reason: "Stripe API key not configured" }, 200);
+              return json(
+                { fallback: true, reason: "Stripe API key not configured" },
+                200,
+              );
             }
             const productKey = (body.productKey || "").trim();
             const saleId = (body.saleId || "").trim();
@@ -257,34 +287,47 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
             }
             const sale = await getSale(saleId);
             if (!sale) return jsonError("Agreement record not found", 404);
+            const sessionUser = await resolveRequestUser(request);
 
             const catalogProduct = getProductBySlug(productKey);
-            const customPkg = catalogProduct ? null : await getCatalogPackage(productKey);
+            const customPkg = catalogProduct
+              ? null
+              : await getCatalogPackage(productKey);
             const servicePricing = serverValidatedServicePricing(
               productKey,
               Array.isArray(body.addonIds) ? body.addonIds : [],
             );
 
             let amountCents = 0;
-            let productName = catalogProduct?.name || customPkg?.name || sale.productName;
+            let productName =
+              catalogProduct?.name || customPkg?.name || sale.productName;
             let description =
               (body.serviceSummary || "").trim().slice(0, 450) ||
               catalogProduct?.shortDescription ||
-              "ExamHub digital service";
+              customPkg?.shortDescription ||
+              "ExamHub digital license + HiddenMac Google Drive delivery";
             let isRecurring = false;
             let recurringInterval: "week" | "month" | "year" = "week";
 
             if (servicePricing) {
               amountCents = Math.round(servicePricing.totalUsd * 100);
-              const addonNames = servicePricing.addons.map((a) => a.label).join(", ");
+              const addonNames = servicePricing.addons
+                .map((a) => a.label)
+                .join(", ");
               if (addonNames) {
                 description = `${description} · Add-ons: ${addonNames}`.slice(0, 480);
               }
             } else if (catalogProduct) {
               const billing = await getProductBilling(catalogProduct.id);
-              amountCents = Math.round(catalogProduct.priceUsd * 100);
-              isRecurring = billing.billingMode === "recurring";
-              recurringInterval = billing.billingInterval;
+              const isWeeklyProctor = catalogProduct.id === PROCTOR_WEEKLY_ID;
+              amountCents = Math.round(
+                (isWeeklyProctor ? PROCTOR_WEEKLY_PRICE : catalogProduct.priceUsd) *
+                  100,
+              );
+              isRecurring = isWeeklyProctor || billing.billingMode === "recurring";
+              recurringInterval = isWeeklyProctor
+                ? "week"
+                : billing.billingInterval;
             } else if (customPkg) {
               amountCents = Math.round(customPkg.priceUsd * 100);
               isRecurring = customPkg.billingMode === "recurring";
@@ -293,19 +336,40 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
               return jsonError("Product not found", 404);
             }
 
-            if (amountCents < 100) {
+            if (amountCents < 50) {
               return jsonError("Invalid product amount", 400);
             }
 
-            const Stripe = (await import("stripe")).default;
-            const stripe = new Stripe(secret);
+            const StripeCtor = (await import("stripe")).default;
+            const stripe = new StripeCtor(secret);
             const origin = publicSiteOrigin(request);
             const clientRef = encodeStripeClientRef(productKey, saleId);
+            const buyerEmail =
+              sale.customerEmail?.trim().toLowerCase() ||
+              sessionUser?.email?.trim().toLowerCase() ||
+              undefined;
+            const userId = sessionUser?.id || sale.userId || "";
+
+            const sharedMetadata: Record<string, string> = {
+              product_key: productKey,
+              product_label: productName.slice(0, 120),
+              sale_id: saleId,
+              user_id: userId,
+              user_email: buyerEmail || "",
+              billing_mode: isRecurring ? "recurring" : "one_time",
+              billing_interval: isRecurring ? recurringInterval : "",
+              addons: servicePricing
+                ? servicePricing.addons.map((a) => a.id).join(",").slice(0, 450)
+                : "",
+              service_summary: (body.serviceSummary || "").trim().slice(0, 480),
+              contact_info: (sale.contactInfo || "").slice(0, 180),
+            };
 
             const session = await stripe.checkout.sessions.create({
               mode: isRecurring ? "subscription" : "payment",
+              allow_promotion_codes: true,
               client_reference_id: clientRef,
-              customer_email: sale.customerEmail || undefined,
+              customer_email: buyerEmail,
               line_items: [
                 {
                   price_data: {
@@ -314,6 +378,9 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
                     product_data: {
                       name: productName,
                       description,
+                      metadata: {
+                        product_key: productKey,
+                      },
                     },
                     ...(isRecurring
                       ? { recurring: { interval: recurringInterval } }
@@ -322,23 +389,27 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
                   quantity: 1,
                 },
               ],
-              metadata: {
-                product_key: productKey,
-                product_label: productName,
-                sale_id: saleId,
-                addons: servicePricing
-                  ? servicePricing.addons.map((a) => a.id).join(",").slice(0, 450)
-                  : "",
-                service_summary: (body.serviceSummary || "").trim().slice(0, 480),
-                contact_info: (sale.contactInfo || "").slice(0, 180),
-              },
+              metadata: sharedMetadata,
+              ...(isRecurring
+                ? {
+                    subscription_data: {
+                      metadata: sharedMetadata,
+                    },
+                  }
+                : {
+                    payment_intent_data: {
+                      metadata: sharedMetadata,
+                    },
+                  }),
               success_url: `${origin}/activate?session_id={CHECKOUT_SESSION_ID}`,
               cancel_url:
                 productKey === "internship"
                   ? `${origin}/internships`
                   : productKey === "research"
                     ? `${origin}/research`
-                    : `${origin}/products/${encodeURIComponent(catalogProduct?.slug || productKey)}`,
+                    : `${origin}/products/${encodeURIComponent(
+                        catalogProduct?.slug || productKey,
+                      )}`,
             });
 
             return json({
@@ -346,6 +417,8 @@ export const Route = createFileRoute("/api/payment-links/$slug")({
               url: session.url,
               sessionId: session.id,
               amountCents,
+              mode: isRecurring ? "subscription" : "payment",
+              interval: isRecurring ? recurringInterval : null,
             });
           }
 

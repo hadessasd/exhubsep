@@ -29,6 +29,7 @@ export type SaleRecord = {
   customerEmail: string | null;
   customerName: string | null;
   contactInfo: string | null;
+  userId: string | null;
   geoCountry: string | null;
   geoRegion: string | null;
   geoCity: string | null;
@@ -225,6 +226,7 @@ CREATE TABLE IF NOT EXISTS sale_records (
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS issued_key_id TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS tracking_token TEXT`,
       `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS proof_sha256 TEXT`,
+      `ALTER TABLE sale_records ADD COLUMN IF NOT EXISTS user_id TEXT`,
     ]) {
       try {
         await sql.query(col);
@@ -241,6 +243,9 @@ CREATE TABLE IF NOT EXISTS sale_records (
     );
     await sql.query(
       `CREATE INDEX IF NOT EXISTS sale_records_tracking_idx ON sale_records (tracking_token)`,
+    );
+    await sql.query(
+      `CREATE INDEX IF NOT EXISTS sale_records_user_idx ON sale_records (user_id) WHERE user_id IS NOT NULL`,
     );
     await sql.query(`
 CREATE TABLE IF NOT EXISTS sale_email_otps (
@@ -276,6 +281,7 @@ function rowToSale(r: Record<string, unknown>): SaleRecord {
     customerEmail: (r.customer_email as string) ?? null,
     customerName: (r.customer_name as string) ?? null,
     contactInfo: (r.contact_info as string) ?? null,
+    userId: (r.user_id as string) ?? null,
     geoCountry: (r.geo_country as string) ?? null,
     geoRegion: (r.geo_region as string) ?? null,
     geoCity: (r.geo_city as string) ?? null,
@@ -326,6 +332,7 @@ export async function recordAcceptance(input: {
   customerName?: string | null;
   customerEmail?: string | null;
   contactInfo?: string | null;
+  userId?: string | null;
   geoCountry?: string | null;
   geoRegion?: string | null;
   geoCity?: string | null;
@@ -368,7 +375,7 @@ export async function recordAcceptance(input: {
     INSERT INTO sale_records (
       id, invoice_number, terms_version, terms_text, accepted_at, ip, user_agent,
       product_key, product_name, amount_cents, currency,
-      customer_email, customer_name, contact_info,
+      customer_email, customer_name, contact_info, user_id,
       geo_country, geo_region, geo_city,
       accept_language, client_timezone, client_platform, client_screen,
       tos_viewed_at, tos_sha256, digital_signature, service_details, addons_json, payment_method,
@@ -381,6 +388,7 @@ export async function recordAcceptance(input: {
       ${(input.customerEmail || "").trim().slice(0, 160) || null},
       ${(input.customerName || "").trim().slice(0, 140) || null},
       ${(input.contactInfo || "").trim().slice(0, 180) || null},
+      ${(input.userId || "").trim().slice(0, 120) || null},
       ${(input.geoCountry || "").trim().slice(0, 64) || null},
       ${(input.geoRegion || "").trim().slice(0, 80) || null},
       ${(input.geoCity || "").trim().slice(0, 80) || null},
@@ -437,6 +445,7 @@ export async function attachSalePayment(input: {
   customerId?: string | null;
   customerEmail?: string | null;
   customerName?: string | null;
+  userId?: string | null;
   geoCountry?: string | null;
   geoRegion?: string | null;
   geoCity?: string | null;
@@ -478,6 +487,7 @@ export async function attachSalePayment(input: {
           customer_id = COALESCE(${input.customerId ?? null}, customer_id),
           customer_email = COALESCE(${input.customerEmail ?? null}, customer_email),
           customer_name = COALESCE(${input.customerName ?? null}, customer_name),
+          user_id = COALESCE(user_id, ${input.userId ?? null}),
           geo_country = COALESCE(${input.geoCountry ?? null}, geo_country),
           geo_region = COALESCE(${input.geoRegion ?? null}, geo_region),
           geo_city = COALESCE(${input.geoCity ?? null}, geo_city),
@@ -519,6 +529,7 @@ export async function attachSalePayment(input: {
         customer_id = COALESCE(${input.customerId ?? null}, customer_id),
         customer_email = COALESCE(${input.customerEmail ?? null}, customer_email),
         customer_name = COALESCE(${input.customerName ?? null}, customer_name),
+        user_id = COALESCE(user_id, ${input.userId ?? null}),
         geo_country = COALESCE(${input.geoCountry ?? null}, geo_country),
         geo_region = COALESCE(${input.geoRegion ?? null}, geo_region),
         geo_city = COALESCE(${input.geoCity ?? null}, geo_city),
@@ -554,14 +565,14 @@ export async function attachSalePayment(input: {
       INSERT INTO sale_records (
         id, invoice_number, terms_version, terms_text, accepted_at,
         product_key, product_name, amount_cents, currency,
-        customer_email, customer_name, geo_country, geo_region, geo_city,
+        customer_email, customer_name, user_id, geo_country, geo_region, geo_city,
         tos_sha256, payment_method, status, simulated,
         session_id, payment_intent, charge_id, stripe_invoice_id,
         subscription_id, customer_id, paid_at, proof_sha256
       ) VALUES (
         ${id}, ${number}, ${termsSpec.version}, ${termsText}, ${paidAt},
         ${pk}, ${pname}, ${amountCents}, ${input.currency || "usd"},
-        ${input.customerEmail ?? null}, ${input.customerName ?? null},
+        ${input.customerEmail ?? null}, ${input.customerName ?? null}, ${input.userId ?? null},
         ${input.geoCountry ?? null}, ${input.geoRegion ?? null}, ${input.geoCity ?? null},
         ${tosSha256}, ${input.paymentMethod || "stripe"}, 'paid', false,
         ${input.sessionId}, ${input.paymentIntent ?? null}, ${input.chargeId ?? null},

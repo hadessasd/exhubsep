@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as ActivateRouteImport } from './routes/activate'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as InternshipsRouteImport } from './routes/internships'
@@ -25,6 +26,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as CategoryCatRouteImport } from './routes/category/$cat'
 import { Route as ProductsSlugRouteImport } from './routes/products/$slug'
 import { Route as ProgressTokenRouteImport } from './routes/progress.$token'
+import { Route as ApiAccountSubscriptionRouteImport } from './routes/api/account/subscription'
 import { Route as ApiActivateSessionRouteImport } from './routes/api/activate/session'
 import { Route as ApiAdminDeliveryRouteImport } from './routes/api/admin/delivery'
 import { Route as ApiAdminPaymentLinksRouteImport } from './routes/api/admin/payment-links'
@@ -55,6 +57,11 @@ import { Route as ApiAdminWhitelistMachinesIdRegenerateTokenRouteImport } from '
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ActivateRoute = ActivateRouteImport.update({
@@ -130,6 +137,11 @@ const ProductsSlugRoute = ProductsSlugRouteImport.update({
 const ProgressTokenRoute = ProgressTokenRouteImport.update({
   id: '/progress/$token',
   path: '/progress/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAccountSubscriptionRoute = ApiAccountSubscriptionRouteImport.update({
+  id: '/api/account/subscription',
+  path: '/api/account/subscription',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiActivateSessionRoute = ApiActivateSessionRouteImport.update({
@@ -270,6 +282,7 @@ const ApiAdminWhitelistMachinesIdRegenerateTokenRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/activate': typeof ActivateRoute
   '/admin': typeof AdminRoute
   '/internships': typeof InternshipsRoute
@@ -285,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/products/$slug': typeof ProductsSlugRoute
   '/progress/$token': typeof ProgressTokenRoute
   '/blog/': typeof BlogIndexRoute
+  '/api/account/subscription': typeof ApiAccountSubscriptionRoute
   '/api/activate/session': typeof ApiActivateSessionRoute
   '/api/admin/delivery': typeof ApiAdminDeliveryRoute
   '/api/admin/payment-links': typeof ApiAdminPaymentLinksRoute
@@ -314,6 +328,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/activate': typeof ActivateRoute
   '/admin': typeof AdminRoute
   '/internships': typeof InternshipsRoute
@@ -329,6 +344,7 @@ export interface FileRoutesByTo {
   '/products/$slug': typeof ProductsSlugRoute
   '/progress/$token': typeof ProgressTokenRoute
   '/blog': typeof BlogIndexRoute
+  '/api/account/subscription': typeof ApiAccountSubscriptionRoute
   '/api/activate/session': typeof ApiActivateSessionRoute
   '/api/admin/delivery': typeof ApiAdminDeliveryRoute
   '/api/admin/payment-links': typeof ApiAdminPaymentLinksRoute
@@ -359,6 +375,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/activate': typeof ActivateRoute
   '/admin': typeof AdminRoute
   '/internships': typeof InternshipsRoute
@@ -374,6 +391,7 @@ export interface FileRoutesById {
   '/products/$slug': typeof ProductsSlugRoute
   '/progress/$token': typeof ProgressTokenRoute
   '/blog/': typeof BlogIndexRoute
+  '/api/account/subscription': typeof ApiAccountSubscriptionRoute
   '/api/activate/session': typeof ApiActivateSessionRoute
   '/api/admin/delivery': typeof ApiAdminDeliveryRoute
   '/api/admin/payment-links': typeof ApiAdminPaymentLinksRoute
@@ -405,6 +423,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/activate'
     | '/admin'
     | '/internships'
@@ -420,6 +439,7 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/progress/$token'
     | '/blog/'
+    | '/api/account/subscription'
     | '/api/activate/session'
     | '/api/admin/delivery'
     | '/api/admin/payment-links'
@@ -449,6 +469,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/activate'
     | '/admin'
     | '/internships'
@@ -464,6 +485,7 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/progress/$token'
     | '/blog'
+    | '/api/account/subscription'
     | '/api/activate/session'
     | '/api/admin/delivery'
     | '/api/admin/payment-links'
@@ -493,6 +515,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/activate'
     | '/admin'
     | '/internships'
@@ -508,6 +531,7 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/progress/$token'
     | '/blog/'
+    | '/api/account/subscription'
     | '/api/activate/session'
     | '/api/admin/delivery'
     | '/api/admin/payment-links'
@@ -538,6 +562,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   ActivateRoute: typeof ActivateRoute
   AdminRoute: typeof AdminRoute
   InternshipsRoute: typeof InternshipsRoute
@@ -553,6 +578,7 @@ export interface RootRouteChildren {
   ProductsSlugRoute: typeof ProductsSlugRoute
   ProgressTokenRoute: typeof ProgressTokenRoute
   BlogIndexRoute: typeof BlogIndexRoute
+  ApiAccountSubscriptionRoute: typeof ApiAccountSubscriptionRoute
   ApiActivateSessionRoute: typeof ApiActivateSessionRoute
   ApiAdminDeliveryRoute: typeof ApiAdminDeliveryRoute
   ApiAdminPaymentLinksRoute: typeof ApiAdminPaymentLinksRoute
@@ -585,6 +611,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/activate': {
@@ -690,6 +723,13 @@ declare module '@tanstack/react-router' {
       path: '/progress/$token'
       fullPath: '/progress/$token'
       preLoaderRoute: typeof ProgressTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account/subscription': {
+      id: '/api/account/subscription'
+      path: '/api/account/subscription'
+      fullPath: '/api/account/subscription'
+      preLoaderRoute: typeof ApiAccountSubscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/activate/session': {
@@ -920,6 +960,7 @@ const ApiAdminWhitelistMachinesRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   ActivateRoute: ActivateRoute,
   AdminRoute: AdminRoute,
   InternshipsRoute: InternshipsRoute,
@@ -935,6 +976,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsSlugRoute: ProductsSlugRoute,
   ProgressTokenRoute: ProgressTokenRoute,
   BlogIndexRoute: BlogIndexRoute,
+  ApiAccountSubscriptionRoute: ApiAccountSubscriptionRoute,
   ApiActivateSessionRoute: ApiActivateSessionRoute,
   ApiAdminDeliveryRoute: ApiAdminDeliveryRoute,
   ApiAdminPaymentLinksRoute: ApiAdminPaymentLinksRoute,
@@ -962,3 +1004,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

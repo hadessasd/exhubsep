@@ -205,10 +205,19 @@ export const Route = createFileRoute("/api/admin/simulate")({
             effectiveProductKey = `${examChoice}-${preset.productKey}`;
           }
 
+          const periodEnd =
+            preset.billingMode === "recurring"
+              ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+              : null;
+
           const payment = await upsertPaidSession({
             sessionId,
             paymentIntent,
             subscriptionId,
+            subscriptionStatus: subscriptionId ? "active" : null,
+            cancelAtPeriodEnd: false,
+            currentPeriodEnd: periodEnd,
+            billingInterval: subscriptionId ? "week" : null,
             amountCents: preset.amountCents,
             currency: "usd",
             productKey: effectiveProductKey,

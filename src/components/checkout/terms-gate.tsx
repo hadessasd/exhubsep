@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, FileText, PenTool, ShieldCheck, X } from "lucide-react";
 import { getTermsForProduct } from "@/lib/terms";
 import type { Product } from "@/lib/data/catalog";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatUsd } from "@/lib/utils";
@@ -37,6 +38,7 @@ export function TermsGate({
   }) => void;
 }) {
   const termsSpec = getTermsForProduct(product.id);
+  const { user } = useCurrentUserState();
   const [checked, setChecked] = useState(false);
   const [tosOpen, setTosOpen] = useState(false);
   const [tosViewedAt, setTosViewedAt] = useState<string | null>(null);
@@ -45,6 +47,17 @@ export function TermsGate({
   const [contactInfo, setContactInfo] = useState("");
   const [digitalSignature, setDigitalSignature] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Prefill from signed-in account so Stripe Checkout, receipts, and subscription management share the same email
+  useEffect(() => {
+    if (!user) return;
+    if (!customerEmail && user.primaryEmail) {
+      setCustomerEmail(user.primaryEmail);
+    }
+    if (!customerName && user.displayName) {
+      setCustomerName(user.displayName);
+    }
+  }, [user, customerEmail, customerName]);
 
   const effectivePriceUsd =
     typeof totalPriceUsd === "number" && totalPriceUsd > 0
@@ -94,6 +107,7 @@ export function TermsGate({
 
       const res = await fetch("/api/payment-links/agree", {
         method: "POST",
+        credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           accepted: true,
